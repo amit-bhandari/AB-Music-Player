@@ -135,7 +135,9 @@ public class PlayerService extends Service implements
     private long lastTimePlayPauseClicked;
 
     //equlizer helper
-    EqualizerHelper mEqualizerHelper;
+    protected EqualizerHelper mEqualizerHelper;
+    private boolean isMediaPlayerPrepared;
+    private int currentReverbPreset;
 
     //Bluetooth callback receivers
     BroadcastReceiver bluetoothReceiver = new BluetoothReceiver();
@@ -214,6 +216,7 @@ public class PlayerService extends Service implements
         mediaPlayer.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
             @Override
             public void onPrepared(MediaPlayer mp) {
+                isMediaPlayerPrepared = true;
                 attachReverbAuxEffect();
                 if (playAfterPrepare) {
                     mediaPlayer.start();
@@ -231,6 +234,7 @@ public class PlayerService extends Service implements
         mediaPlayer.setOnErrorListener(new MediaPlayer.OnErrorListener() {
             @Override
             public boolean onError(MediaPlayer mediaPlayer, int i, int i1) {
+                isMediaPlayerPrepared = false;
                 Log.d("PlayerService", "onError: " + mediaPlayer + " " + i + " " + i1);
                 return false;
             }
@@ -622,13 +626,24 @@ public class PlayerService extends Service implements
      * Initializes the equalizer and audio effects for this service session.
      */
     public void initAudioFX() {
-
+        if (mEqualizerHelper != null) {
+            mEqualizerHelper.releaseEqObjects();
+            mEqualizerHelper = null;
+        }
+        if (mediaPlayer == null) {
+            return;
+        }
         try {
-            //Instatiate the equalizer helper object.
+            // Instantiate the equalizer helper object.
+            boolean preferSystemEqu = MyApp.getPref().getBoolean(
+                    getString(R.string.pref_prefer_system_equ), false);
+            boolean enableBuiltInEffects = !preferSystemEqu
+                    && MyApp.getPref().getBoolean("pref_equ_enabled", true);
             mEqualizerHelper = new EqualizerHelper(getApplicationContext(), mediaPlayer.getAudioSessionId(),
-                    MyApp.getPref().getBoolean("pref_equ_enabled", true));
-            attachReverbAuxEffect();
-
+                    enableBuiltInEffects);
+            if (isMediaPlayerPrepared) {
+                attachReverbAuxEffect();
+            }
         } catch (UnsupportedOperationException e) {
             e.printStackTrace();
         } catch (Exception e) {
@@ -638,14 +653,29 @@ public class PlayerService extends Service implements
     }
 
     private void attachReverbAuxEffect() {
-        if (mediaPlayer != null
+        if (isMediaPlayerPrepared
+                && mediaPlayer != null
                 && mEqualizerHelper != null
-                && mEqualizerHelper.getPresetReverb() != null) {
+                && mEqualizerHelper.isReverbSupported()) {
             try {
                 mediaPlayer.attachAuxEffect(mEqualizerHelper.getPresetReverb().getId());
-                mediaPlayer.setAuxEffectSendLevel(1.0f);
+                mediaPlayer.setAuxEffectSendLevel(currentReverbPreset > 0 ? 1.0f : 0.0f);
             } catch (Exception e) {
                 Log.w("PlayerService", "Unable to attach PresetReverb aux effect", e);
+            }
+        }
+    }
+
+    public void updateReverbSendLevel(int reverbPreset) {
+        currentReverbPreset = reverbPreset;
+        if (isMediaPlayerPrepared
+                && mediaPlayer != null
+                && mEqualizerHelper != null
+                && mEqualizerHelper.isReverbSupported()) {
+            try {
+                mediaPlayer.setAuxEffectSendLevel(reverbPreset > 0 ? 1.0f : 0.0f);
+            } catch (Exception e) {
+                Log.w("PlayerService", "Unable to update PresetReverb send level", e);
             }
         }
     }
@@ -653,21 +683,17 @@ public class PlayerService extends Service implements
     private void applyBandLevel(Equalizer equalizer, int freqMilliHz, int sliderValue) {
         try {
             short band = equalizer.getBand(freqMilliHz);
-            short levelMb;
-            if (sliderValue == 16) {
-                levelMb = 0;
-            } else if (sliderValue < 16) {
-                levelMb = (sliderValue == 0) ? (short) -1500 : (short) (-(16 - sliderValue) * 100);
-            } else {
-                levelMb = (short) ((sliderValue - 16) * 100);
+            if (band < 0) {
+                return;
             }
+            short levelMb = EqualizerHelper.sliderLevelToMillibels(sliderValue);
             equalizer.setBandLevel(band, mEqualizerHelper.clampBandLevel(levelMb));
         } catch (Exception e) {
             Log.w("PlayerService", "Unable to apply band level for freq " + freqMilliHz, e);
         }
     }
 
-    private void applyMediaPlayerEQ() {
+    public void applyMediaPlayerEQ() {
 
         if (mEqualizerHelper == null || !mEqualizerHelper.isEqualizerSupported())
             return;
@@ -689,7 +715,7 @@ public class PlayerService extends Service implements
         }
 
         //Set the audioFX values if supported by the device.
-        if (mEqualizerHelper.getVirtualizer() != null) {
+        if (mEqualizerHelper.isVirtualizerSupported()) {
             try {
                 mEqualizerHelper.getVirtualizer().setStrength((short) equalizerSetting.getVirtualizer());
             } catch (Exception e) {
@@ -697,7 +723,7 @@ public class PlayerService extends Service implements
             }
         }
 
-        if (mEqualizerHelper.getBassBoost() != null) {
+        if (mEqualizerHelper.isBassBoostSupported()) {
             try {
                 mEqualizerHelper.getBassBoost().setStrength((short) equalizerSetting.getBassBoost());
             } catch (Exception e) {
@@ -705,7 +731,7 @@ public class PlayerService extends Service implements
             }
         }
 
-        if (mEqualizerHelper.getEnhancer() != null) {
+        if (mEqualizerHelper.isEnhancerSupported()) {
             try {
                 mEqualizerHelper.getEnhancer().setTargetGain(equalizerSetting.getEnhancement());
             } catch (Exception e) {
@@ -713,9 +739,9 @@ public class PlayerService extends Service implements
             }
         }
 
-        if (mEqualizerHelper.getPresetReverb() != null) {
+        if (mEqualizerHelper.isReverbSupported()) {
             try {
-                short reverbValue = (short) equalizerSetting.getReverb();
+                int reverbValue = equalizerSetting.getReverb();
                 if (reverbValue == 0) {
                     mEqualizerHelper.getPresetReverb().setPreset(PresetReverb.PRESET_NONE);
                 } else if (reverbValue == 1) {
@@ -731,6 +757,7 @@ public class PlayerService extends Service implements
                 } else if (reverbValue == 6) {
                     mEqualizerHelper.getPresetReverb().setPreset(PresetReverb.PRESET_PLATE);
                 }
+                updateReverbSendLevel(reverbValue);
             } catch (Exception e) {
                 Log.w("PlayerService", "Unable to apply preset reverb setting", e);
             }
@@ -1267,6 +1294,7 @@ public class PlayerService extends Service implements
     }
 
     public void stop() {
+        isMediaPlayerPrepared = false;
         try {
             if (mediaPlayer.isPlaying()) {
                 mediaPlayer.pause();
@@ -1491,6 +1519,7 @@ public class PlayerService extends Service implements
             mEqualizerHelper = null;
         }
 
+        isMediaPlayerPrepared = false;
         mediaPlayer.stop();
         mediaPlayer.reset();
         mediaPlayer.release();

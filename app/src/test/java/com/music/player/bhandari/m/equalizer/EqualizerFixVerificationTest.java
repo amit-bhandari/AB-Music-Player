@@ -6,16 +6,20 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
+import android.content.pm.ActivityInfo;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.media.audiofx.AudioEffect;
 import android.media.audiofx.BassBoost;
 import android.media.audiofx.Equalizer;
 import android.media.audiofx.LoudnessEnhancer;
 import android.media.audiofx.PresetReverb;
 import android.media.audiofx.Virtualizer;
+import android.os.Looper;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.SeekBar;
@@ -41,24 +45,20 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
-import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
-
-import android.os.Looper;
 import org.robolectric.shadows.ShadowLog;
+import org.robolectric.shadows.ShadowToast;
 
-import java.io.File;
-import java.io.FileOutputStream;
+import java.io.PrintStream;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 @RunWith(RobolectricTestRunner.class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(
         sdk = 35,
-        qualifiers = "w412dp-h915dp-420dpi",
         shadows = {
                 EqualizerFixVerificationTest.ShadowPixelAudioEffect.class,
                 EqualizerFixVerificationTest.ShadowPixelEqualizer.class,
@@ -71,20 +71,36 @@ import java.util.UUID;
 public class EqualizerFixVerificationTest {
 
     private static final int TEST_AUDIO_SESSION_ID = 42;
+    private PrintStream previousLogStream;
 
     @Before
     public void setUp() {
-        ShadowLog.stream = System.out;
+        previousLogStream = ShadowLog.stream;
         ShadowPixelEqualizer.reset();
         ShadowPixelBassBoost.reset();
         ShadowPixelPresetReverb.reset();
         ShadowPixelLoudnessEnhancer.reset();
         MyApp.setService(null);
+        MyApp.getPref().edit().clear().commit();
     }
 
     @After
     public void tearDown() {
         MyApp.setService(null);
+        ShadowLog.stream = previousLogStream;
+    }
+
+    @Test
+    public void manifestDeclaresModifyAudioSettingsPermission() throws Exception {
+        PackageInfo info = RuntimeEnvironment.getApplication()
+                .getPackageManager()
+                .getPackageInfo(
+                        RuntimeEnvironment.getApplication().getPackageName(),
+                        PackageManager.GET_PERMISSIONS);
+        assertNotNull(info.requestedPermissions);
+        assertTrue(
+                "MODIFY_AUDIO_SETTINGS is required for PresetReverb on session 0",
+                Arrays.asList(info.requestedPermissions).contains(Manifest.permission.MODIFY_AUDIO_SETTINGS));
     }
 
     @Test
@@ -99,7 +115,7 @@ public class EqualizerFixVerificationTest {
                 helper.isVirtualizerSupported());
         assertNull(helper.getVirtualizer());
 
-        assertTrue("PresetReverb should succeed when created on session 0",
+        assertTrue("PresetReverb should succeed when created on session 0 with MODIFY_AUDIO_SETTINGS",
                 helper.isReverbSupported());
         assertEquals("PresetReverb must be created on auxiliary session 0",
                 0, ShadowPixelPresetReverb.lastSessionId);
@@ -112,10 +128,35 @@ public class EqualizerFixVerificationTest {
         assertEquals((short) 500, helper.clampBandLevel((short) 500));
 
         helper.releaseEqObjects();
+        assertFalse("isEqualizerSupported must be false after releaseEqObjects",
+                helper.isEqualizerSupported());
         assertTrue(ShadowPixelEqualizer.released);
         assertTrue(ShadowPixelBassBoost.released);
         assertTrue(ShadowPixelPresetReverb.released);
         assertTrue("LoudnessEnhancer must also be released", ShadowPixelLoudnessEnhancer.released);
+    }
+
+    @Test
+    public void equalizerHelperRejectsInvalidAudioSessionId() {
+        EqualizerHelper helper = new EqualizerHelper(
+                RuntimeEnvironment.getApplication(), 0, true);
+        assertFalse(helper.isEqualizerSupported());
+        assertNull(helper.getEqualizer());
+        assertNull(helper.getPresetReverb());
+    }
+
+    @Test
+    public void equalizerHelperReleasesEffectWhenSetEnabledThrows() {
+        ShadowPixelBassBoost.throwOnSetEnabled = true;
+
+        EqualizerHelper helper = new EqualizerHelper(
+                RuntimeEnvironment.getApplication(), TEST_AUDIO_SESSION_ID, true);
+
+        assertTrue(helper.isEqualizerSupported());
+        assertFalse(helper.isBassBoostSupported());
+        assertNull(helper.getBassBoost());
+        assertTrue("BassBoost native handle must be released when setEnabled throws",
+                ShadowPixelBassBoost.released);
     }
 
     @Test
@@ -136,7 +177,94 @@ public class EqualizerFixVerificationTest {
     }
 
     @Test
-    public void activityEqualizerOpensAndRendersCleanlyOnPixel11HalConfiguration() throws Exception {
+    public void openEqualizerUsesSystemPanelWhenPreferredAndResolvableAndFallsBackOtherwise() {
+        MyApp.getPref().edit()
+                .putBoolean(RuntimeEnvironment.getApplication().getString(R.string.pref_prefer_system_equ), true)
+                .commit();
+
+        EqualizerHelper helper = new EqualizerHelper(
+                RuntimeEnvironment.getApplication(), TEST_AUDIO_SESSION_ID, true);
+        StubPlayerService stubService = new StubPlayerService(helper, TEST_AUDIO_SESSION_ID);
+        Activity hostActivity = Robolectric.buildActivity(AppCompatActivity.class).create().get();
+        View rootView = new FrameLayout(hostActivity);
+
+        // No system panel installed -> falls back to built-in ActivityEqualizer
+        EqualizerHelper.openEqualizer(hostActivity, stubService, rootView);
+        Intent fallback = Shadows.shadowOf(hostActivity).getNextStartedActivity();
+        assertNotNull(fallback);
+        assertEquals(ActivityEqualizer.class.getName(), fallback.getComponent().getClassName());
+        assertTrue(ShadowPixelEqualizer.lastEnabled);
+
+        // Register a mock system equalizer panel -> launches system panel with extras & disables built-in FX
+        Intent panelFilter = new Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL);
+        ResolveInfo resolveInfo = new ResolveInfo();
+        resolveInfo.activityInfo = new ActivityInfo();
+        resolveInfo.activityInfo.packageName = "com.android.musicfx";
+        resolveInfo.activityInfo.name = "com.android.musicfx.ControlPanelEffect";
+        Shadows.shadowOf(hostActivity.getPackageManager()).addResolveInfoForIntent(panelFilter, resolveInfo);
+
+        EqualizerHelper.openEqualizer(hostActivity, stubService, rootView);
+        Intent systemIntent = Shadows.shadowOf(hostActivity).getNextStartedActivity();
+        assertNotNull(systemIntent);
+        assertEquals(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL, systemIntent.getAction());
+        assertEquals(hostActivity.getPackageName(), systemIntent.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME));
+        assertEquals(AudioEffect.CONTENT_TYPE_MUSIC, systemIntent.getIntExtra(AudioEffect.EXTRA_CONTENT_TYPE, -1));
+        assertEquals(TEST_AUDIO_SESSION_ID, systemIntent.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, -1));
+        assertFalse("Built-in effects should be disabled when launching system EQ",
+                ShadowPixelEqualizer.lastEnabled);
+    }
+
+    @Test
+    public void openEqualizerShowsToastFallbackWhenNullServiceAndNullRootView() {
+        Activity hostActivity = Robolectric.buildActivity(AppCompatActivity.class).create().get();
+        EqualizerHelper.openEqualizer(hostActivity, null, null);
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        assertNull(Shadows.shadowOf(hostActivity).getNextStartedActivity());
+        assertEquals(
+                hostActivity.getString(R.string.error_equ_not_supported),
+                ShadowToast.getTextOfLatestToast());
+    }
+
+    @Test
+    public void playerServiceApplyMediaPlayerEqAppliesAllSevenDistinctBandsAndOptionalFx() {
+        ShadowPixelEqualizer.bandRange = new short[]{-1000, 1000};
+        EqualizerHelper helper = new EqualizerHelper(
+                RuntimeEnvironment.getApplication(), TEST_AUDIO_SESSION_ID, true);
+
+        EqualizerSetting setting = new EqualizerSetting();
+        setting.setFiftyHertz(18);                // +200 mB
+        setting.setOneThirtyHertz(19);            // +300 mB
+        setting.setThreeTwentyHertz(20);          // +400 mB
+        setting.setEightHundredHertz(21);         // +500 mB
+        setting.setTwoKilohertz(22);              // +600 mB
+        setting.setFiveKilohertz(23);             // +700 mB
+        setting.setTwelvePointFiveKilohertz(31);  // +1500 mB -> clamped to +1000 mB
+        setting.setBassBoost(550);
+        setting.setEnhancement(350);
+        setting.setVirtualizer(700);
+        setting.setReverb(2);                     // PRESET_LARGEROOM
+        helper.storeLastEquSetting(setting);
+
+        TestablePlayerService service = new TestablePlayerService(helper, TEST_AUDIO_SESSION_ID);
+        service.applyMediaPlayerEQ();
+
+        assertEquals(Short.valueOf((short) 200), ShadowPixelEqualizer.bandLevels.get((short) 0));
+        assertEquals(Short.valueOf((short) 300), ShadowPixelEqualizer.bandLevels.get((short) 1));
+        assertEquals(Short.valueOf((short) 400), ShadowPixelEqualizer.bandLevels.get((short) 2));
+        assertEquals(Short.valueOf((short) 500), ShadowPixelEqualizer.bandLevels.get((short) 3));
+        assertEquals(Short.valueOf((short) 600), ShadowPixelEqualizer.bandLevels.get((short) 4));
+        assertEquals(Short.valueOf((short) 700), ShadowPixelEqualizer.bandLevels.get((short) 5));
+        assertEquals(Short.valueOf((short) 1000), ShadowPixelEqualizer.bandLevels.get((short) 6));
+        assertEquals((short) 550, ShadowPixelBassBoost.lastStrength);
+        assertEquals(350, ShadowPixelLoudnessEnhancer.lastTargetGain);
+        assertEquals(PresetReverb.PRESET_LARGEROOM, ShadowPixelPresetReverb.lastPreset);
+        assertEquals(2, service.lastReverbSendPreset);
+    }
+
+    @Test
+    public void activityEqualizerOpensAdjustsClampsResetsAndRestoresCleanly() {
+        ShadowPixelEqualizer.bandRange = new short[]{-1000, 1000};
         MyApp.getPref().edit()
                 .putInt(RuntimeEnvironment.getApplication().getString(R.string.pref_theme),
                         Constants.PRIMARY_COLOR.DARK)
@@ -144,7 +272,7 @@ public class EqualizerFixVerificationTest {
 
         EqualizerHelper helper = new EqualizerHelper(
                 RuntimeEnvironment.getApplication(), TEST_AUDIO_SESSION_ID, true);
-        StubPlayerService stubService = new StubPlayerService(helper, TEST_AUDIO_SESSION_ID);
+        TestablePlayerService stubService = new TestablePlayerService(helper, TEST_AUDIO_SESSION_ID);
         MyApp.setService(stubService);
 
         ActivityController<ActivityEqualizer> controller =
@@ -155,60 +283,68 @@ public class EqualizerFixVerificationTest {
         assertFalse("ActivityEqualizer must not finish with error", activity.isFinishing());
 
         SeekBar virtualizerSeekBar = activity.findViewById(R.id.virtualizer_seekbar);
+        TextView virtualizerMinus = activity.findViewById(R.id.textView2);
+        TextView virtualizerPlus = activity.findViewById(R.id.textView3);
         SeekBar bassBoostSeekBar = activity.findViewById(R.id.bass_boost_seekbar);
         SeekBar enhanceSeekBar = activity.findViewById(R.id.enhancer_seekbar);
         Spinner reverbSpinner = activity.findViewById(R.id.reverb_spinner);
 
         assertFalse("Unsupported Virtualizer control should be disabled", virtualizerSeekBar.isEnabled());
         assertEquals(0.4f, virtualizerSeekBar.getAlpha(), 0.01f);
+        assertEquals(0.4f, virtualizerMinus.getAlpha(), 0.01f);
+        assertEquals(0.4f, virtualizerPlus.getAlpha(), 0.01f);
         assertTrue("Supported BassBoost control should be enabled", bassBoostSeekBar.isEnabled());
         assertTrue("Supported Enhancer control should be enabled", enhanceSeekBar.isEnabled());
         assertTrue("Supported Reverb spinner should be enabled", reverbSpinner.isEnabled());
 
-        // Interact with bands and supported audio FX to verify zero crashes and real updates
-        ((VerticalSeekBar) activity.findViewById(R.id.equalizer50Hz)).setProgressAndThumb(22);
-        ((VerticalSeekBar) activity.findViewById(R.id.equalizer130Hz)).setProgressAndThumb(20);
-        ((VerticalSeekBar) activity.findViewById(R.id.equalizer320Hz)).setProgressAndThumb(18);
-        ((VerticalSeekBar) activity.findViewById(R.id.equalizer800Hz)).setProgressAndThumb(16);
-        ((VerticalSeekBar) activity.findViewById(R.id.equalizer2kHz)).setProgressAndThumb(19);
-        ((VerticalSeekBar) activity.findViewById(R.id.equalizer5kHz)).setProgressAndThumb(21);
-        ((VerticalSeekBar) activity.findViewById(R.id.equalizer12_5kHz)).setProgressAndThumb(20);
+        // Adjust 50Hz beyond narrow device range (+15 dB -> clamped to +10 dB)
+        ((VerticalSeekBar) activity.findViewById(R.id.equalizer50Hz)).setProgressAndThumb(31);
         enhanceSeekBar.setProgress(450);
         bassBoostSeekBar.setProgress(650);
         reverbSpinner.setSelection(1);
         Shadows.shadowOf(Looper.getMainLooper()).idle();
 
-        assertEquals("+6 dB", ((TextView) activity.findViewById(R.id.text50HzGain)).getText().toString());
-        assertEquals(Short.valueOf((short) 600), ShadowPixelEqualizer.bandLevels.get((short) 0));
+        assertEquals("+10 dB", ((TextView) activity.findViewById(R.id.text50HzGain)).getText().toString());
+        assertEquals(Short.valueOf((short) 1000), ShadowPixelEqualizer.bandLevels.get((short) 0));
         assertEquals(450, ShadowPixelLoudnessEnhancer.lastTargetGain);
         assertEquals((short) 650, ShadowPixelBassBoost.lastStrength);
+        assertEquals(PresetReverb.PRESET_LARGEHALL, ShadowPixelPresetReverb.lastPreset);
+        assertEquals(1, stubService.lastReverbSendPreset);
 
-        // Render ActivityEqualizer to PNG when screenshot.out property is specified
-        String screenshotOut = System.getProperty("screenshot.out");
-        if (screenshotOut != null && !screenshotOut.isEmpty()) {
-            View decor = activity.getWindow().getDecorView();
-            int width = 1080;
-            int height = 2400;
-            decor.measure(
-                    View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
-            decor.layout(0, 0, width, height);
+        // Pause saves settings and marks app not visible
+        controller.pause();
+        assertFalse(MyApp.isAppVisible);
+        EqualizerSetting saved = helper.getLastEquSetting();
+        assertNotNull(saved);
+        assertEquals(31, saved.getFiftyHertz());
+        assertEquals(450, saved.getEnhancement());
+        assertEquals(650, saved.getBassBoost());
+        assertEquals(1, saved.getReverb());
 
-            Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-            Canvas canvas = new Canvas(bitmap);
-            decor.draw(canvas);
+        // Test Reset All invokes fixed applyCurrentEQSettings() cleanly even with null Virtualizer
+        controller.resume();
+        activity.findViewById(R.id.resetAllButton).performClick();
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
 
-            File outFile = new File(screenshotOut);
-            if (outFile.getParentFile() != null) {
-                outFile.getParentFile().mkdirs();
-            }
-            try (FileOutputStream fos = new FileOutputStream(outFile)) {
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, fos);
-            }
-            assertTrue("Screenshot PNG should be non-empty", outFile.exists() && outFile.length() > 0);
-        }
+        assertEquals("0 dB", ((TextView) activity.findViewById(R.id.text50HzGain)).getText().toString());
+        assertEquals(Short.valueOf((short) 0), ShadowPixelEqualizer.bandLevels.get((short) 0));
+        assertEquals(0, ShadowPixelLoudnessEnhancer.lastTargetGain);
+        assertEquals((short) 0, ShadowPixelBassBoost.lastStrength);
+        assertEquals(PresetReverb.PRESET_NONE, ShadowPixelPresetReverb.lastPreset);
+        assertEquals(0, stubService.lastReverbSendPreset);
 
         controller.pause().stop().destroy();
+    }
+
+    @Test
+    public void activityEqualizerFinishesEarlyWhenServiceUnavailable() {
+        MyApp.setService(null);
+        ActivityController<ActivityEqualizer> controller =
+                Robolectric.buildActivity(ActivityEqualizer.class).create();
+        assertTrue("ActivityEqualizer should finish when service is null", controller.get().isFinishing());
+        assertEquals(
+                RuntimeEnvironment.getApplication().getString(R.string.error_equ_not_supported),
+                ShadowToast.getTextOfLatestToast());
     }
 
     private static class StubPlayerService extends PlayerService {
@@ -228,6 +364,32 @@ public class EqualizerFixVerificationTest {
         @Override
         public int getAudioSessionId() {
             return sessionId;
+        }
+    }
+
+    private static class TestablePlayerService extends PlayerService {
+        private final int sessionId;
+        int lastReverbSendPreset = -1;
+
+        TestablePlayerService(EqualizerHelper helper, int sessionId) {
+            this.mEqualizerHelper = helper;
+            this.sessionId = sessionId;
+        }
+
+        @Override
+        public EqualizerHelper getEqualizerHelper() {
+            return mEqualizerHelper;
+        }
+
+        @Override
+        public int getAudioSessionId() {
+            return sessionId;
+        }
+
+        @Override
+        public void updateReverbSendLevel(int reverbPreset) {
+            lastReverbSendPreset = reverbPreset;
+            super.updateReverbSendLevel(reverbPreset);
         }
     }
 
@@ -255,10 +417,14 @@ public class EqualizerFixVerificationTest {
     @Implements(Equalizer.class)
     public static class ShadowPixelEqualizer extends ShadowPixelAudioEffect {
         static boolean released;
+        static boolean lastEnabled;
+        static short[] bandRange = new short[]{-1500, 1500};
         static final Map<Short, Short> bandLevels = new HashMap<>();
 
         static void reset() {
             released = false;
+            lastEnabled = false;
+            bandRange = new short[]{-1500, 1500};
             bandLevels.clear();
         }
 
@@ -269,12 +435,13 @@ public class EqualizerFixVerificationTest {
         @Implementation
         @Override
         protected int setEnabled(boolean enabled) {
+            lastEnabled = enabled;
             return AudioEffect.SUCCESS;
         }
 
         @Implementation
         protected short[] getBandLevelRange() {
-            return new short[]{-1500, 1500};
+            return bandRange;
         }
 
         @Implementation
@@ -317,10 +484,14 @@ public class EqualizerFixVerificationTest {
     @Implements(BassBoost.class)
     public static class ShadowPixelBassBoost extends ShadowPixelAudioEffect {
         static boolean released;
+        static boolean strengthSupported = true;
+        static boolean throwOnSetEnabled;
         static short lastStrength;
 
         static void reset() {
             released = false;
+            strengthSupported = true;
+            throwOnSetEnabled = false;
             lastStrength = 0;
         }
 
@@ -331,7 +502,15 @@ public class EqualizerFixVerificationTest {
         @Implementation
         @Override
         protected int setEnabled(boolean enabled) {
+            if (throwOnSetEnabled) {
+                throw new IllegalStateException("Simulated setEnabled failure");
+            }
             return AudioEffect.SUCCESS;
+        }
+
+        @Implementation
+        protected boolean getStrengthSupported() {
+            return strengthSupported;
         }
 
         @Implementation
@@ -348,7 +527,7 @@ public class EqualizerFixVerificationTest {
 
     /**
      * Simulates Android 16+ enforcement where auxiliary PresetReverb fails on non-zero audio sessions
-     * and only initializes on output mix session 0.
+     * and requires MODIFY_AUDIO_SETTINGS when created on output mix session 0.
      */
     @Implements(PresetReverb.class)
     public static class ShadowPixelPresetReverb extends ShadowPixelAudioEffect {
@@ -368,6 +547,22 @@ public class EqualizerFixVerificationTest {
             if (audioSession != 0) {
                 throw new RuntimeException(
                         "Cannot initialize effect engine for type: 47382d60-ddd8-11db-bf3a-0002a5d5c51b Error: -3");
+            }
+            try {
+                PackageInfo info = RuntimeEnvironment.getApplication()
+                        .getPackageManager()
+                        .getPackageInfo(
+                                RuntimeEnvironment.getApplication().getPackageName(),
+                                PackageManager.GET_PERMISSIONS);
+                boolean hasPerm = info.requestedPermissions != null
+                        && Arrays.asList(info.requestedPermissions)
+                                .contains(Manifest.permission.MODIFY_AUDIO_SETTINGS);
+                if (!hasPerm) {
+                    throw new RuntimeException(
+                            "Cannot initialize effect engine for type: 47382d60-ddd8-11db-bf3a-0002a5d5c51b Error: -1");
+                }
+            } catch (PackageManager.NameNotFoundException e) {
+                throw new RuntimeException(e);
             }
         }
 

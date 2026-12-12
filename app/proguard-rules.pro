@@ -123,3 +123,4 @@ public *;
 
 # Application classes that will be serialized/deserialized over Gson
 -keep class com.music.player.bhandari.m.trackInfo.models.** { *; }
+-keep class com.music.player.bhandari.m.equalizer.EqualizerSetting { *; }

@@ -12,7 +12,6 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.media.AudioManager;
-import com.music.player.bhandari.m.equalizer.EqualizerHelper;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -70,6 +69,7 @@ import com.music.player.bhandari.m.UIElementHelper.recyclerviewHelper.OnStartDra
 import com.music.player.bhandari.m.UIElementHelper.recyclerviewHelper.SimpleItemTouchHelperCallback;
 import com.music.player.bhandari.m.adapter.CurrentTracklistAdapter;
 import com.music.player.bhandari.m.customViews.CustomViewPager;
+import com.music.player.bhandari.m.equalizer.EqualizerHelper;
 import com.music.player.bhandari.m.model.Constants;
 import com.music.player.bhandari.m.model.MusicLibrary;
 import com.music.player.bhandari.m.model.PlaylistManager;
