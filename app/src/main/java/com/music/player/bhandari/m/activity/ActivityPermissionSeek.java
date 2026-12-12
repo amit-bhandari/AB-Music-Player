@@ -18,7 +18,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
+import androidx.core.splashscreen.SplashScreen;
 
+import com.afollestad.materialdialogs.MaterialDialog;
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig;
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings;
 import com.music.player.bhandari.m.MyApp;
@@ -54,14 +56,21 @@ public class ActivityPermissionSeek extends AppCompatActivity {
     private static String[] PERMISSIONS;
 
     private boolean mBound = false;
+    private boolean bindRequested = false;
+    private boolean keepSplashOnScreen = true;
+    private MaterialDialog permissionDialog;
     private final ServiceConnection playerServiceConnection = new ServiceConnection() {
 
         @Override
         public void onServiceConnected(ComponentName arg0, IBinder service) {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
             PlayerService.PlayerBinder playerBinder = (PlayerService.PlayerBinder) service;
             PlayerService playerService = playerBinder.getService();
             MyApp.setService(playerService);
             mBound = true;
+            keepSplashOnScreen = false;
             Log.v(Constants.TAG, "LAUNCH MAIN ACTIVITY");
 
             if (!MyApp.getPref().getBoolean(getString(R.string.pref_never_ask_notitication_permission), false) && !NotificationListenerService.isListeningAuthorized(ActivityPermissionSeek.this)) {
@@ -77,10 +86,29 @@ public class ActivityPermissionSeek extends AppCompatActivity {
         public void onServiceDisconnected(ComponentName arg0) {
             mBound = false;
         }
+
+        @Override
+        public void onBindingDied(ComponentName name) {
+            mBound = false;
+            keepSplashOnScreen = false;
+            if (!isFinishing() && !isDestroyed()) {
+                finish();
+            }
+        }
+
+        @Override
+        public void onNullBinding(ComponentName name) {
+            mBound = false;
+            keepSplashOnScreen = false;
+            if (!isFinishing() && !isDestroyed()) {
+                finish();
+            }
+        }
     };
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
+        SplashScreen splashScreen = SplashScreen.installSplashScreen(this);
         super.onCreate(savedInstanceState);
         //check version and make changes if any
 
@@ -94,7 +122,7 @@ public class ActivityPermissionSeek extends AppCompatActivity {
             return;
         }
 
-        //setContentView(R.layout.splash_activity);
+        splashScreen.setKeepOnScreenCondition(() -> keepSplashOnScreen);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             PERMISSIONS = new String[]{
@@ -116,6 +144,7 @@ public class ActivityPermissionSeek extends AppCompatActivity {
         }
 
         if (!hasPermissions(this, PERMISSIONS)) {
+            keepSplashOnScreen = false;
             try {
                 permissionDetailsDialog();
             } catch (Exception e) {
@@ -171,7 +200,7 @@ public class ActivityPermissionSeek extends AppCompatActivity {
 
 
     private void permissionDetailsDialog() {
-        new MyDialogBuilder(this)
+        permissionDialog = new MyDialogBuilder(this)
                 .title(R.string.permission_details_title)
                 .content(R.string.permission_details_content)
                 .positiveText(R.string.permission_details_pos)
@@ -259,22 +288,36 @@ public class ActivityPermissionSeek extends AppCompatActivity {
         //initialize music library instance
         // MusicLibrary.getInstance();
 
-        startService(new Intent(this, PlayerService.class));
+        try {
+            startService(new Intent(this, PlayerService.class));
+        } catch (Exception e) {
+            Log.w("ActivityPermissionSeek", "startService failed", e);
+        }
         try {
             Intent playerServiceIntent = new Intent(this, PlayerService.class);
-            bindService(playerServiceIntent, playerServiceConnection, Context.BIND_AUTO_CREATE);
-        } catch (Exception ignored) {
-
+            bindRequested = bindService(playerServiceIntent, playerServiceConnection, Context.BIND_AUTO_CREATE);
+            if (!bindRequested) {
+                keepSplashOnScreen = false;
+                finish();
+            }
+        } catch (Exception e) {
+            Log.w("ActivityPermissionSeek", "bindService failed", e);
+            keepSplashOnScreen = false;
+            finish();
         }
     }
 
     @Override
     protected void onDestroy() {
+        if (permissionDialog != null && permissionDialog.isShowing()) {
+            permissionDialog.dismiss();
+        }
         super.onDestroy();
         try {
-            if (mBound) {
+            if (mBound || bindRequested) {
                 unbindService(playerServiceConnection);
                 mBound = false;
+                bindRequested = false;
             }
         } catch (Exception ignored) {
 
@@ -287,6 +330,7 @@ public class ActivityPermissionSeek extends AppCompatActivity {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == MY_PERMISSIONS_REQUEST) {
             if (grantResults.length == 0) {
+                finish();
                 return;
             }
             // If request is cancelled, the result arrays are empty.

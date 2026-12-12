@@ -5,6 +5,7 @@
     <color name="colorPrimaryDark">#000000</color>
     <color name="colorPrimaryDarkTransparent">#80004A4A</color>
     <color name="colorAccent">#1e1e1e</color>
+    <color name="splash_background">#1F2B31</color>
 
     <color name="fab_background_color">#000022e1</color>
     <color name="dialog_background_color">#00d20d0d</color>
