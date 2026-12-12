@@ -109,10 +109,14 @@
 
     </style>
 
-    <style name="splashScreenTheme" parent="Theme.AppCompat.NoActionBar">
-        <item name="android:windowBackground">@drawable/splash</item>
-        <item name="windowActionModeOverlay">true</item>
-        <item name="android:scaleType">center</item>
+    <style name="splashScreenTheme" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.App.PostSplash</item>
+    </style>
+
+    <style name="Theme.App.PostSplash" parent="AppThemeDark">
+        <item name="android:windowBackground">@color/splash_background</item>
     </style>
 
     <style name="MyTheme.ActionBarStyle" parent="@android:style/Widget.Holo.Light.ActionBar">

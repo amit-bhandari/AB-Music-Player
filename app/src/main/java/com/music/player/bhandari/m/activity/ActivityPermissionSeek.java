@@ -18,6 +18,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
+import androidx.core.splashscreen.SplashScreen;
 
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig;
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings;
@@ -54,6 +55,7 @@ public class ActivityPermissionSeek extends AppCompatActivity {
     private static String[] PERMISSIONS;
 
     private boolean mBound = false;
+    private boolean keepSplashOnScreen = true;
     private final ServiceConnection playerServiceConnection = new ServiceConnection() {
 
         @Override
@@ -62,6 +64,7 @@ public class ActivityPermissionSeek extends AppCompatActivity {
             PlayerService playerService = playerBinder.getService();
             MyApp.setService(playerService);
             mBound = true;
+            keepSplashOnScreen = false;
             Log.v(Constants.TAG, "LAUNCH MAIN ACTIVITY");
 
             if (!MyApp.getPref().getBoolean(getString(R.string.pref_never_ask_notitication_permission), false) && !NotificationListenerService.isListeningAuthorized(ActivityPermissionSeek.this)) {
@@ -81,6 +84,8 @@ public class ActivityPermissionSeek extends AppCompatActivity {
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
+        SplashScreen splashScreen = SplashScreen.installSplashScreen(this);
+        splashScreen.setKeepOnScreenCondition(() -> keepSplashOnScreen);
         super.onCreate(savedInstanceState);
         //check version and make changes if any
 
@@ -90,6 +95,7 @@ public class ActivityPermissionSeek extends AppCompatActivity {
           https://stackoverflow.com/a/21022876/5430666
          */
         if ((getIntent().getFlags() & Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT) != 0) {
+            keepSplashOnScreen = false;
             finish();
             return;
         }
@@ -116,6 +122,7 @@ public class ActivityPermissionSeek extends AppCompatActivity {
         }
 
         if (!hasPermissions(this, PERMISSIONS)) {
+            keepSplashOnScreen = false;
             try {
                 permissionDetailsDialog();
             } catch (Exception e) {
@@ -262,9 +269,12 @@ public class ActivityPermissionSeek extends AppCompatActivity {
         startService(new Intent(this, PlayerService.class));
         try {
             Intent playerServiceIntent = new Intent(this, PlayerService.class);
-            bindService(playerServiceIntent, playerServiceConnection, Context.BIND_AUTO_CREATE);
+            boolean bound = bindService(playerServiceIntent, playerServiceConnection, Context.BIND_AUTO_CREATE);
+            if (!bound) {
+                keepSplashOnScreen = false;
+            }
         } catch (Exception ignored) {
-
+            keepSplashOnScreen = false;
         }
     }
 

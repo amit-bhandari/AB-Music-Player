@@ -44,11 +44,6 @@
         <item name="windowNoTitle">true</item>
     </style>
 
-    <style name="splashScreenTheme" parent="Theme.AppCompat.NoActionBar">
-        <item name="android:windowBackground">@drawable/back</item>
-        <item name="android:statusBarColor">@android:color/transparent</item>
-    </style>
-
     <style name="AppThemeDark" parent="Theme.AppCompat.NoActionBar">
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:itemBackground">@color/popupMenuBackground</item>
