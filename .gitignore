@@ -14,7 +14,8 @@ app/google-services.json
 .idea/modules.xml
 app/keystore.properties
 app/release/app-release.apk
-app/src/debug/
+app/src/debug/*
+!app/src/debug/res/
 app/release/output.json
 app/release/app-release.apk
 app/release

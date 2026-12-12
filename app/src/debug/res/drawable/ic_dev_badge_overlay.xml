@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Dark top border separating the DEV band from the icon artwork -->
+    <path
+        android:fillColor="#111827"
+        android:pathData="M0,66.5 H108 V68 H0 Z" />
+
+    <!-- High-contrast amber bottom band extending to bottom edge for all adaptive icon masks -->
+    <path
+        android:fillColor="#FFC107"
+        android:pathData="M0,68 H108 V108 H0 Z" />
+
+    <!-- Bold "DEV" label centered inside the 66dp adaptive icon safe zone -->
+    <path
+        android:fillColor="#111827"
+        android:pathData="M39.0,71.0 H42.6 C45.9,71.0 47.6,73.1 47.6,76.5 C47.6,79.9 45.9,82.0 42.6,82.0 H39.0 Z M41.3,73.0 V80.0 H42.5 C44.4,80.0 45.2,78.7 45.2,76.5 C45.2,74.3 44.4,73.0 42.5,73.0 Z" />
+    <path
+        android:fillColor="#111827"
+        android:pathData="M50.0,71.0 H57.6 V73.1 H52.3 V75.4 H56.9 V77.4 H52.3 V79.9 H57.6 V82.0 H50.0 Z" />
+    <path
+        android:fillColor="#111827"
+        android:pathData="M59.5,71.0 H62.0 L64.25,78.6 L66.5,71.0 H69.0 L65.45,82.0 H63.05 Z" />
+</vector>
