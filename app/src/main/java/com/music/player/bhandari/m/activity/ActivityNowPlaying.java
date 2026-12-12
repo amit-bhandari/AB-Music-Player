@@ -12,7 +12,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.media.AudioManager;
-import android.media.audiofx.AudioEffect;
+import com.music.player.bhandari.m.equalizer.EqualizerHelper;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -827,23 +827,7 @@ public class ActivityNowPlaying extends AppCompatActivity implements
                 break;
 
             case R.id.action_equ:
-                Intent intent = new Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL);
-
-                if (MyApp.getPref().getBoolean(getString(R.string.pref_prefer_system_equ), true)
-                        && (intent.resolveActivity(getPackageManager()) != null)) {
-                    try {
-                        // show system equalizer
-                        startActivityForResult(intent, 0);
-                    } catch (Exception ignored) {
-                    }
-                } else {
-                    // show app equalizer
-                    if (playerService.getEqualizerHelper().isEqualizerSupported()) {
-                        startActivity(new Intent(this, ActivityEqualizer.class));
-                    } else {
-                        Snackbar.make(rootView, R.string.error_equ_not_supported, Snackbar.LENGTH_SHORT).show();
-                    }
-                }
+                EqualizerHelper.openEqualizer(this, playerService, rootView);
                 break;
 
             case R.id.action_track_info:

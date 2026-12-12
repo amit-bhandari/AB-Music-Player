@@ -30,6 +30,7 @@ import com.music.player.bhandari.m.R;
 import com.music.player.bhandari.m.UIElementHelper.ColorHelper;
 import com.music.player.bhandari.m.UIElementHelper.MyDialogBuilder;
 import com.music.player.bhandari.m.customViews.VerticalSeekBar;
+import com.music.player.bhandari.m.equalizer.EqualizerHelper;
 import com.music.player.bhandari.m.equalizer.EqualizerSetting;
 import com.music.player.bhandari.m.model.Constants;
 import com.music.player.bhandari.m.utils.UtilityFun;
@@ -160,6 +161,8 @@ public class ActivityEqualizer extends AppCompatActivity {
     SeekBar enhanceSeekBar;
     @BindView(R.id.reverb_spinner)
     Spinner reverbSpinner;
+    @BindView(R.id.enhancer_title_text)
+    TextView enhancerTitle;
     @BindView(R.id.virtualizer_title_text)
     TextView virtualizerTitle;
     @BindView(R.id.bass_boost_title_text)
@@ -192,6 +195,13 @@ public class ActivityEqualizer extends AppCompatActivity {
         setContentView(R.layout.activity_equalizer);
         ButterKnife.bind(this);
 
+        EqualizerHelper equalizerHelper = getEqualizerHelper();
+        if (equalizerHelper == null || !equalizerHelper.isEqualizerSupported()) {
+            Toast.makeText(getApplicationContext(), R.string.error_equ_not_supported, Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
+
         //action bar
         Toolbar toolbar = findViewById(R.id.toolbar_);
         toolbar.setTitle(R.string.equalizer_title);
@@ -222,6 +232,8 @@ public class ActivityEqualizer extends AppCompatActivity {
         virtualizerSeekBar.setMax(1000);
         bassBoostSeekBar.setMax(1000);
         enhanceSeekBar.setMax(1000);
+
+        configureAudioFxAvailability(equalizerHelper);
 
         resetAllButton.setOnClickListener(v -> {
             //Reset all sliders to 0.
@@ -262,7 +274,7 @@ public class ActivityEqualizer extends AppCompatActivity {
         reverbSpinner.setOnItemSelectedListener(reverbListener);
         enhanceSeekBar.setOnSeekBarChangeListener(enhanceListener);
 
-        new AsyncInitSlidersTask().execute(MyApp.getService().getEqualizerHelper().getLastEquSetting());
+        new AsyncInitSlidersTask().execute(equalizerHelper.getLastEquSetting());
 
         try {
             Bundle bundle = new Bundle();
@@ -279,6 +291,24 @@ public class ActivityEqualizer extends AppCompatActivity {
         equalizer5kHzSeekBar.setOnTouchListener(listener);
         equalizer12_5kHzSeekBar.setOnTouchListener(listener);
 
+    }
+
+    @Nullable
+    private EqualizerHelper getEqualizerHelper() {
+        return MyApp.getService() != null ? MyApp.getService().getEqualizerHelper() : null;
+    }
+
+    private void configureAudioFxAvailability(EqualizerHelper helper) {
+        setControlAvailable(enhanceSeekBar, enhancerTitle, helper.isEnhancerSupported());
+        setControlAvailable(virtualizerSeekBar, virtualizerTitle, helper.isVirtualizerSupported());
+        setControlAvailable(bassBoostSeekBar, bassBoostTitle, helper.isBassBoostSupported());
+        setControlAvailable(reverbSpinner, reverbTitle, helper.isReverbSupported());
+    }
+
+    private void setControlAvailable(View control, TextView title, boolean supported) {
+        control.setEnabled(supported);
+        control.setAlpha(supported ? 1.0f : 0.4f);
+        title.setAlpha(supported ? 1.0f : 0.4f);
     }
 
     View.OnTouchListener listener = new View.OnTouchListener() {
@@ -331,6 +361,35 @@ public class ActivityEqualizer extends AppCompatActivity {
         return equalizerSetting;
     }
 
+    private void applyBandSliderChange(int freqMilliHz, int seekBarLevel, TextView gainTextView) {
+        try {
+            EqualizerHelper helper = getEqualizerHelper();
+            if (helper == null || helper.getEqualizer() == null) {
+                return;
+            }
+            short band = helper.getEqualizer().getBand(freqMilliHz);
+            short levelMb;
+            if (seekBarLevel == 16) {
+                gainTextView.setText("0 dB");
+                levelMb = 0;
+            } else if (seekBarLevel < 16) {
+                if (seekBarLevel == 0) {
+                    gainTextView.setText("-15 dB");
+                    levelMb = -1500;
+                } else {
+                    gainTextView.setText("-" + (16 - seekBarLevel) + " dB");
+                    levelMb = (short) -((16 - seekBarLevel) * 100);
+                }
+            } else {
+                gainTextView.setText("+" + (seekBarLevel - 16) + " dB");
+                levelMb = (short) ((seekBarLevel - 16) * 100);
+            }
+            helper.getEqualizer().setBandLevel(band, helper.clampBandLevel(levelMb));
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
     /**
      * 50 Hz equalizer seekbar listener.
      */
@@ -339,35 +398,8 @@ public class ActivityEqualizer extends AppCompatActivity {
         @Override
         public void onProgressChanged(SeekBar arg0, int seekBarLevel, boolean changedByUser) {
             Log.d("ActivityEqualizer", "onProgressChanged : ");
-            try {
-                //Get the appropriate equalizer band.
-                short sixtyHertzBand = MyApp.getService().getEqualizerHelper().getEqualizer().getBand(50000);
-
-                //Set the gain level text based on the slider position.
-                if (seekBarLevel == 16) {
-                    text50HzGainTextView.setText("0 dB");
-                    MyApp.getService().getEqualizerHelper().getEqualizer().setBandLevel(sixtyHertzBand, (short) 0);
-                } else if (seekBarLevel < 16) {
-
-                    if (seekBarLevel == 0) {
-                        text50HzGainTextView.setText("-" + "15 dB");
-                        MyApp.getService().getEqualizerHelper().getEqualizer().setBandLevel(sixtyHertzBand, (short) (-1500));
-                    } else {
-                        text50HzGainTextView.setText("-" + (16 - seekBarLevel) + " dB");
-                        MyApp.getService().getEqualizerHelper().getEqualizer().setBandLevel(sixtyHertzBand, (short) -((16 - seekBarLevel) * 100));
-                    }
-
-                } else if (seekBarLevel > 16) {
-                    text50HzGainTextView.setText("+" + (seekBarLevel - 16) + " dB");
-                    MyApp.getService().getEqualizerHelper().getEqualizer().setBandLevel(sixtyHertzBand, (short) ((seekBarLevel - 16) * 100));
-                }
-
-                fiftyHertzLevel = seekBarLevel;
-
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-
+            applyBandSliderChange(50000, seekBarLevel, text50HzGainTextView);
+            fiftyHertzLevel = seekBarLevel;
         }
 
         @Override
@@ -389,36 +421,8 @@ public class ActivityEqualizer extends AppCompatActivity {
 
         @Override
         public void onProgressChanged(SeekBar arg0, int seekBarLevel, boolean changedByUser) {
-
-            try {
-                //Get the appropriate equalizer band.
-                short twoThirtyHertzBand = MyApp.getService().getEqualizerHelper().getEqualizer().getBand(130000);
-
-                //Set the gain level text based on the slider position.
-                if (seekBarLevel == 16) {
-                    text130HzGainTextView.setText("0 dB");
-                    MyApp.getService().getEqualizerHelper().getEqualizer().setBandLevel(twoThirtyHertzBand, (short) 0);
-                } else if (seekBarLevel < 16) {
-
-                    if (seekBarLevel == 0) {
-                        text130HzGainTextView.setText("-" + "15 dB");
-                        MyApp.getService().getEqualizerHelper().getEqualizer().setBandLevel(twoThirtyHertzBand, (short) (-1500));
-                    } else {
-                        text130HzGainTextView.setText("-" + (16 - seekBarLevel) + " dB");
-                        MyApp.getService().getEqualizerHelper().getEqualizer().setBandLevel(twoThirtyHertzBand, (short) -((16 - seekBarLevel) * 100));
-                    }
-
-                } else if (seekBarLevel > 16) {
-                    text130HzGainTextView.setText("+" + (seekBarLevel - 16) + " dB");
-                    MyApp.getService().getEqualizerHelper().getEqualizer().setBandLevel(twoThirtyHertzBand, (short) ((seekBarLevel - 16) * 100));
-                }
-
-                oneThirtyHertzLevel = seekBarLevel;
-
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-
+            applyBandSliderChange(130000, seekBarLevel, text130HzGainTextView);
+            oneThirtyHertzLevel = seekBarLevel;
         }
 
         @Override
@@ -442,36 +446,8 @@ public class ActivityEqualizer extends AppCompatActivity {
 
         @Override
         public void onProgressChanged(SeekBar arg0, int seekBarLevel, boolean changedByUser) {
-
-            try {
-                //Get the appropriate equalizer band.
-                short nineTenHertzBand = MyApp.getService().getEqualizerHelper().getEqualizer().getBand(320000);
-
-                //Set the gain level text based on the slider position.
-                if (seekBarLevel == 16) {
-                    text320HzGainTextView.setText("0 dB");
-                    MyApp.getService().getEqualizerHelper().getEqualizer().setBandLevel(nineTenHertzBand, (short) 0);
-                } else if (seekBarLevel < 16) {
-
-                    if (seekBarLevel == 0) {
-                        text320HzGainTextView.setText("-" + "15 dB");
-                        MyApp.getService().getEqualizerHelper().getEqualizer().setBandLevel(nineTenHertzBand, (short) (-1500));
-                    } else {
-                        text320HzGainTextView.setText("-" + (16 - seekBarLevel) + " dB");
-                        MyApp.getService().getEqualizerHelper().getEqualizer().setBandLevel(nineTenHertzBand, (short) -((16 - seekBarLevel) * 100));
-                    }
-
-                } else if (seekBarLevel > 16) {
-                    text320HzGainTextView.setText("+" + (seekBarLevel - 16) + " dB");
-                    MyApp.getService().getEqualizerHelper().getEqualizer().setBandLevel(nineTenHertzBand, (short) ((seekBarLevel - 16) * 100));
-                }
-
-                threeTwentyHertzLevel = seekBarLevel;
-
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-
+            applyBandSliderChange(320000, seekBarLevel, text320HzGainTextView);
+            threeTwentyHertzLevel = seekBarLevel;
         }
 
         @Override
@@ -495,36 +471,8 @@ public class ActivityEqualizer extends AppCompatActivity {
 
         @Override
         public void onProgressChanged(SeekBar arg0, int seekBarLevel, boolean changedByUser) {
-
-            try {
-                //Get the appropriate equalizer band.
-                short threeKiloHertzBand = MyApp.getService().getEqualizerHelper().getEqualizer().getBand(800000);
-
-                //Set the gain level text based on the slider position.
-                if (seekBarLevel == 16) {
-                    text800HzGainTextView.setText("0 dB");
-                    MyApp.getService().getEqualizerHelper().getEqualizer().setBandLevel(threeKiloHertzBand, (short) 0);
-                } else if (seekBarLevel < 16) {
-
-                    if (seekBarLevel == 0) {
-                        text800HzGainTextView.setText("-" + "15 dB");
-                        MyApp.getService().getEqualizerHelper().getEqualizer().setBandLevel(threeKiloHertzBand, (short) (-1500));
-                    } else {
-                        text800HzGainTextView.setText("-" + (16 - seekBarLevel) + " dB");
-                        MyApp.getService().getEqualizerHelper().getEqualizer().setBandLevel(threeKiloHertzBand, (short) -((16 - seekBarLevel) * 100));
-                    }
-
-                } else if (seekBarLevel > 16) {
-                    text800HzGainTextView.setText("+" + (seekBarLevel - 16) + " dB");
-                    MyApp.getService().getEqualizerHelper().getEqualizer().setBandLevel(threeKiloHertzBand, (short) ((seekBarLevel - 16) * 100));
-                }
-
-                eightHundredHertzLevel = seekBarLevel;
-
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-
+            applyBandSliderChange(800000, seekBarLevel, text800HzGainTextView);
+            eightHundredHertzLevel = seekBarLevel;
         }
 
         @Override
@@ -548,36 +496,8 @@ public class ActivityEqualizer extends AppCompatActivity {
 
         @Override
         public void onProgressChanged(SeekBar arg0, int seekBarLevel, boolean changedByUser) {
-
-            try {
-                //Get the appropriate equalizer band.
-                short fourteenKiloHertzBand = MyApp.getService().getEqualizerHelper().getEqualizer().getBand(2000000);
-
-                //Set the gain level text based on the slider position.
-                if (seekBarLevel == 16) {
-                    text2kHzGainTextView.setText("0 dB");
-                    MyApp.getService().getEqualizerHelper().getEqualizer().setBandLevel(fourteenKiloHertzBand, (short) 0);
-                } else if (seekBarLevel < 16) {
-
-                    if (seekBarLevel == 0) {
-                        text2kHzGainTextView.setText("-" + "15 dB");
-                        MyApp.getService().getEqualizerHelper().getEqualizer().setBandLevel(fourteenKiloHertzBand, (short) (-1500));
-                    } else {
-                        text2kHzGainTextView.setText("-" + (16 - seekBarLevel) + " dB");
-                        MyApp.getService().getEqualizerHelper().getEqualizer().setBandLevel(fourteenKiloHertzBand, (short) -((16 - seekBarLevel) * 100));
-                    }
-
-                } else if (seekBarLevel > 16) {
-                    text2kHzGainTextView.setText("+" + (seekBarLevel - 16) + " dB");
-                    MyApp.getService().getEqualizerHelper().getEqualizer().setBandLevel(fourteenKiloHertzBand, (short) ((seekBarLevel - 16) * 100));
-                }
-
-                twoKilohertzLevel = seekBarLevel;
-
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-
+            applyBandSliderChange(2000000, seekBarLevel, text2kHzGainTextView);
+            twoKilohertzLevel = seekBarLevel;
         }
 
         @Override
@@ -601,36 +521,8 @@ public class ActivityEqualizer extends AppCompatActivity {
 
         @Override
         public void onProgressChanged(SeekBar arg0, int seekBarLevel, boolean changedByUser) {
-
-            try {
-                //Get the appropriate equalizer band.
-                short fiveKiloHertzBand = MyApp.getService().getEqualizerHelper().getEqualizer().getBand(5000000);
-
-                //Set the gain level text based on the slider position.
-                if (seekBarLevel == 16) {
-                    text5kHzGainTextView.setText("0 dB");
-                    MyApp.getService().getEqualizerHelper().getEqualizer().setBandLevel(fiveKiloHertzBand, (short) 0);
-                } else if (seekBarLevel < 16) {
-
-                    if (seekBarLevel == 0) {
-                        text5kHzGainTextView.setText("-" + "15 dB");
-                        MyApp.getService().getEqualizerHelper().getEqualizer().setBandLevel(fiveKiloHertzBand, (short) (-1500));
-                    } else {
-                        text5kHzGainTextView.setText("-" + (16 - seekBarLevel) + " dB");
-                        MyApp.getService().getEqualizerHelper().getEqualizer().setBandLevel(fiveKiloHertzBand, (short) -((16 - seekBarLevel) * 100));
-                    }
-
-                } else if (seekBarLevel > 16) {
-                    text5kHzGainTextView.setText("+" + (seekBarLevel - 16) + " dB");
-                    MyApp.getService().getEqualizerHelper().getEqualizer().setBandLevel(fiveKiloHertzBand, (short) ((seekBarLevel - 16) * 100));
-                }
-
-                fiveKilohertzLevel = seekBarLevel;
-
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-
+            applyBandSliderChange(5000000, seekBarLevel, text5kHzGainTextView);
+            fiveKilohertzLevel = seekBarLevel;
         }
 
         @Override
@@ -654,36 +546,8 @@ public class ActivityEqualizer extends AppCompatActivity {
 
         @Override
         public void onProgressChanged(SeekBar arg0, int seekBarLevel, boolean changedByUser) {
-
-            try {
-                //Get the appropriate equalizer band.
-                short twelvePointFiveKiloHertzBand = MyApp.getService().getEqualizerHelper().getEqualizer().getBand(9000000);
-
-                //Set the gain level text based on the slider position.
-                if (seekBarLevel == 16) {
-                    text12_5kHzGainTextView.setText("0 dB");
-                    MyApp.getService().getEqualizerHelper().getEqualizer().setBandLevel(twelvePointFiveKiloHertzBand, (short) 0);
-                } else if (seekBarLevel < 16) {
-
-                    if (seekBarLevel == 0) {
-                        text12_5kHzGainTextView.setText("-" + "15 dB");
-                        MyApp.getService().getEqualizerHelper().getEqualizer().setBandLevel(twelvePointFiveKiloHertzBand, (short) (-1500));
-                    } else {
-                        text12_5kHzGainTextView.setText("-" + (16 - seekBarLevel) + " dB");
-                        MyApp.getService().getEqualizerHelper().getEqualizer().setBandLevel(twelvePointFiveKiloHertzBand, (short) -((16 - seekBarLevel) * 100));
-                    }
-
-                } else if (seekBarLevel > 16) {
-                    text12_5kHzGainTextView.setText("+" + (seekBarLevel - 16) + " dB");
-                    MyApp.getService().getEqualizerHelper().getEqualizer().setBandLevel(twelvePointFiveKiloHertzBand, (short) ((seekBarLevel - 16) * 100));
-                }
-
-                twelvePointFiveKilohertzLevel = seekBarLevel;
-
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-
+            applyBandSliderChange(9000000, seekBarLevel, text12_5kHzGainTextView);
+            twelvePointFiveKilohertzLevel = seekBarLevel;
         }
 
         @Override
@@ -707,31 +571,38 @@ public class ActivityEqualizer extends AppCompatActivity {
 
         @Override
         public void onItemSelected(AdapterView<?> arg0, View arg1, int index, long arg3) {
-
-            if (MyApp.getService() != null)
+            EqualizerHelper helper = getEqualizerHelper();
+            if (helper == null || helper.getPresetReverb() == null) {
+                return;
+            }
+            try {
                 if (index == 0) {
-                    MyApp.getService().getEqualizerHelper().getPresetReverb().setPreset(PresetReverb.PRESET_NONE);
+                    helper.getPresetReverb().setPreset(PresetReverb.PRESET_NONE);
                     reverbSetting = 0;
                 } else if (index == 1) {
-                    MyApp.getService().getEqualizerHelper().getPresetReverb().setPreset(PresetReverb.PRESET_LARGEHALL);
+                    helper.getPresetReverb().setPreset(PresetReverb.PRESET_LARGEHALL);
                     reverbSetting = 1;
                 } else if (index == 2) {
-                    MyApp.getService().getEqualizerHelper().getPresetReverb().setPreset(PresetReverb.PRESET_LARGEROOM);
+                    helper.getPresetReverb().setPreset(PresetReverb.PRESET_LARGEROOM);
                     reverbSetting = 2;
                 } else if (index == 3) {
-                    MyApp.getService().getEqualizerHelper().getPresetReverb().setPreset(PresetReverb.PRESET_MEDIUMHALL);
+                    helper.getPresetReverb().setPreset(PresetReverb.PRESET_MEDIUMHALL);
                     reverbSetting = 3;
                 } else if (index == 4) {
-                    MyApp.getService().getEqualizerHelper().getPresetReverb().setPreset(PresetReverb.PRESET_MEDIUMROOM);
+                    helper.getPresetReverb().setPreset(PresetReverb.PRESET_MEDIUMROOM);
                     reverbSetting = 4;
                 } else if (index == 5) {
-                    MyApp.getService().getEqualizerHelper().getPresetReverb().setPreset(PresetReverb.PRESET_SMALLROOM);
+                    helper.getPresetReverb().setPreset(PresetReverb.PRESET_SMALLROOM);
                     reverbSetting = 5;
                 } else if (index == 6) {
-                    MyApp.getService().getEqualizerHelper().getPresetReverb().setPreset(PresetReverb.PRESET_PLATE);
+                    helper.getPresetReverb().setPreset(PresetReverb.PRESET_PLATE);
                     reverbSetting = 6;
-                } else
+                } else {
                     reverbSetting = 0;
+                }
+            } catch (Exception e) {
+                Log.w("ActivityEqualizer", "Unable to set reverb preset", e);
+            }
         }
 
         @Override
@@ -749,7 +620,14 @@ public class ActivityEqualizer extends AppCompatActivity {
 
         @Override
         public void onProgressChanged(SeekBar arg0, int arg1, boolean arg2) {
-            MyApp.getService().getEqualizerHelper().getBassBoost().setStrength((short) arg1);
+            EqualizerHelper helper = getEqualizerHelper();
+            if (helper != null && helper.getBassBoost() != null) {
+                try {
+                    helper.getBassBoost().setStrength((short) arg1);
+                } catch (Exception e) {
+                    Log.w("ActivityEqualizer", "Unable to set bass boost strength", e);
+                }
+            }
             bassBoostLevel = (short) arg1;
 
         }
@@ -775,7 +653,14 @@ public class ActivityEqualizer extends AppCompatActivity {
 
         @Override
         public void onProgressChanged(SeekBar arg0, int arg1, boolean arg2) {
-            MyApp.getService().getEqualizerHelper().getEnhancer().setTargetGain((short) arg1);
+            EqualizerHelper helper = getEqualizerHelper();
+            if (helper != null && helper.getEnhancer() != null) {
+                try {
+                    helper.getEnhancer().setTargetGain((short) arg1);
+                } catch (Exception e) {
+                    Log.w("ActivityEqualizer", "Unable to set loudness enhancer gain", e);
+                }
+            }
             enhancementLevel = (short) arg1;
         }
 
@@ -800,7 +685,14 @@ public class ActivityEqualizer extends AppCompatActivity {
 
         @Override
         public void onProgressChanged(SeekBar arg0, int arg1, boolean arg2) {
-            MyApp.getService().getEqualizerHelper().getVirtualizer().setStrength((short) arg1);
+            EqualizerHelper helper = getEqualizerHelper();
+            if (helper != null && helper.getVirtualizer() != null) {
+                try {
+                    helper.getVirtualizer().setStrength((short) arg1);
+                } catch (Exception e) {
+                    Log.w("ActivityEqualizer", "Unable to set virtualizer strength", e);
+                }
+            }
             virtualizerLevel = (short) arg1;
         }
 
@@ -823,6 +715,8 @@ public class ActivityEqualizer extends AppCompatActivity {
      * should do this manually when calling this method.
      */
     private void showSavePresetDialog() {
+        EqualizerHelper helper = getEqualizerHelper();
+        if (helper == null) return;
 
         new MyDialogBuilder(this)
                 .title(R.string.title_save_preset)
@@ -835,7 +729,10 @@ public class ActivityEqualizer extends AppCompatActivity {
                         return;
                     }
 
-                    MyApp.getService().getEqualizerHelper().insertPreset(input.toString(), getCurrentEquSetting());
+                    EqualizerHelper currentHelper = getEqualizerHelper();
+                    if (currentHelper != null) {
+                        currentHelper.insertPreset(input.toString(), getCurrentEquSetting());
+                    }
 
                     Toast.makeText(getApplicationContext(), R.string.preset_saved_toast, Toast.LENGTH_SHORT).show();
                     dialog.dismiss();
@@ -850,9 +747,11 @@ public class ActivityEqualizer extends AppCompatActivity {
      * should be done manually after calling this method.
      */
     private void showLoadPresetDialog() {
+        EqualizerHelper helper = getEqualizerHelper();
+        if (helper == null) return;
 
         //load data from db here
-        String[] array = MyApp.getService().getEqualizerHelper().getPresetList();
+        String[] array = helper.getPresetList();
 
         for (String s : array) {
             Log.d("ActivityEqualizer", "showLoadPresetDialog: array " + s);
@@ -861,7 +760,12 @@ public class ActivityEqualizer extends AppCompatActivity {
         new MyDialogBuilder(this)
                 .title(R.string.title_load_preset)
                 .items(array)
-                .itemsCallback((dialog, view, which, text) -> new AsyncInitSlidersTask().execute(MyApp.getService().getEqualizerHelper().getPreset(text.toString())))
+                .itemsCallback((dialog, view, which, text) -> {
+                    EqualizerHelper currentHelper = getEqualizerHelper();
+                    if (currentHelper != null) {
+                        new AsyncInitSlidersTask().execute(currentHelper.getPreset(text.toString()));
+                    }
+                })
                 .show();
 
     }
@@ -870,7 +774,7 @@ public class ActivityEqualizer extends AppCompatActivity {
      * Applies the current EQ settings to the service.
      */
     public void applyCurrentEQSettings() {
-        if (MyApp.getService() != null)
+        if (getEqualizerHelper() == null)
             return;
 
         equalizer50HzListener.onProgressChanged(equalizer50HzSeekBar, equalizer50HzSeekBar.getProgress(), true);

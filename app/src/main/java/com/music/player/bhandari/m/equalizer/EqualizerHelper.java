@@ -1,19 +1,26 @@
 package com.music.player.bhandari.m.equalizer;
 
+import android.app.Activity;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.Intent;
 import android.database.Cursor;
+import android.media.audiofx.AudioEffect;
 import android.media.audiofx.BassBoost;
 import android.media.audiofx.Equalizer;
 import android.media.audiofx.LoudnessEnhancer;
 import android.media.audiofx.PresetReverb;
 import android.media.audiofx.Virtualizer;
-import android.os.Build;
+import android.util.Log;
+import android.view.View;
 
+import com.google.android.material.snackbar.Snackbar;
 import com.google.gson.Gson;
 import com.music.player.bhandari.m.DBHelper.DbHelperEqualizer;
 import com.music.player.bhandari.m.MyApp;
 import com.music.player.bhandari.m.R;
+import com.music.player.bhandari.m.activity.ActivityEqualizer;
+import com.music.player.bhandari.m.service.PlayerService;
 
 /**
  * Copyright 2017 Amit Bhandari AB
@@ -33,7 +40,9 @@ import com.music.player.bhandari.m.R;
 
 public class EqualizerHelper {
 
-    private Context mContext;
+    private static final String TAG = "EqualizerHelper";
+
+    private final Context mContext;
 
     private Equalizer equalizer;
     private Virtualizer virtualizer;
@@ -41,49 +50,128 @@ public class EqualizerHelper {
     private PresetReverb presetReverb;
     private LoudnessEnhancer loudnessEnhancer;
 
-    private boolean isEqualizerSupported = true;
+    private boolean isEqualizerSupported;
 
-    private DbHelperEqualizer dbHelperEqualizer;
+    private final DbHelperEqualizer dbHelperEqualizer;
 
     public EqualizerHelper(Context context, int audioSessionId, boolean equalizerEnabled) {
         mContext = context;
+        dbHelperEqualizer = new DbHelperEqualizer(context);
 
         try {
-            dbHelperEqualizer = new DbHelperEqualizer(context);
-
             equalizer = new Equalizer(0, audioSessionId);
             equalizer.setEnabled(equalizerEnabled);
+            isEqualizerSupported = true;
+        } catch (Exception e) {
+            Log.w(TAG, "Equalizer effect not supported on this device", e);
+            equalizer = null;
+            isEqualizerSupported = false;
+        }
 
+        try {
             virtualizer = new Virtualizer(0, audioSessionId);
             virtualizer.setEnabled(equalizerEnabled);
+        } catch (Exception e) {
+            Log.w(TAG, "Virtualizer effect not supported on this device", e);
+            virtualizer = null;
+        }
 
+        try {
             bassBoost = new BassBoost(0, audioSessionId);
             bassBoost.setEnabled(equalizerEnabled);
+        } catch (Exception e) {
+            Log.w(TAG, "BassBoost effect not supported on this device", e);
+            bassBoost = null;
+        }
 
-            presetReverb = new PresetReverb(0, audioSessionId);
+        // PresetReverb is an auxiliary effect and must be instantiated on audio session 0
+        // and attached to MediaPlayer via attachAuxEffect().
+        try {
+            presetReverb = new PresetReverb(0, 0);
             presetReverb.setEnabled(equalizerEnabled);
+        } catch (Exception e) {
+            Log.w(TAG, "PresetReverb effect not supported on this device", e);
+            presetReverb = null;
+        }
 
+        try {
             loudnessEnhancer = new LoudnessEnhancer(audioSessionId);
             loudnessEnhancer.setEnabled(equalizerEnabled);
         } catch (Exception e) {
-            e.printStackTrace();
-            isEqualizerSupported = false;
+            Log.w(TAG, "LoudnessEnhancer effect not supported on this device", e);
+            loudnessEnhancer = null;
         }
     }
 
     public void releaseEqObjects() {
-        try {
-            equalizer.release();
-            virtualizer.release();
-            bassBoost.release();
-            presetReverb.release();
-        } catch (Exception ignored) {
-        }
+        releaseEffect(equalizer);
+        releaseEffect(virtualizer);
+        releaseEffect(bassBoost);
+        releaseEffect(presetReverb);
+        releaseEffect(loudnessEnhancer);
 
         equalizer = null;
         virtualizer = null;
         bassBoost = null;
         presetReverb = null;
+        loudnessEnhancer = null;
+    }
+
+    private void releaseEffect(AudioEffect effect) {
+        if (effect != null) {
+            try {
+                effect.release();
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    public short clampBandLevel(short levelMb) {
+        if (equalizer == null) {
+            return levelMb;
+        }
+        try {
+            short[] range = equalizer.getBandLevelRange();
+            if (range != null && range.length >= 2) {
+                if (levelMb < range[0]) return range[0];
+                if (levelMb > range[1]) return range[1];
+            }
+        } catch (Exception ignored) {
+        }
+        return levelMb;
+    }
+
+    public static void openEqualizer(Activity activity, PlayerService playerService, View rootView) {
+        Intent intent = new Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL);
+        intent.putExtra(AudioEffect.EXTRA_PACKAGE_NAME, activity.getPackageName());
+        intent.putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC);
+        if (playerService != null) {
+            int sessionId = playerService.getAudioSessionId();
+            if (sessionId != AudioEffect.ERROR_BAD_VALUE) {
+                intent.putExtra(AudioEffect.EXTRA_AUDIO_SESSION, sessionId);
+            }
+        }
+
+        boolean preferSystemEqu = MyApp.getPref().getBoolean(
+                activity.getString(R.string.pref_prefer_system_equ), false);
+        if (preferSystemEqu && intent.resolveActivity(activity.getPackageManager()) != null) {
+            try {
+                // show system equalizer
+                activity.startActivityForResult(intent, 0);
+                return;
+            } catch (Exception e) {
+                Log.w(TAG, "Failed to launch system equalizer, falling back to built-in equalizer", e);
+            }
+        }
+
+        // show app equalizer
+        if (playerService != null
+                && playerService.getEqualizerHelper() != null
+                && playerService.getEqualizerHelper().isEqualizerSupported()) {
+            activity.startActivity(new Intent(activity, ActivityEqualizer.class));
+        } else if (rootView != null) {
+            Snackbar.make(rootView, R.string.error_equ_not_supported, Snackbar.LENGTH_SHORT).show();
+        }
     }
 
     public Equalizer getEqualizer() {
@@ -104,6 +192,22 @@ public class EqualizerHelper {
 
     public PresetReverb getPresetReverb() {
         return presetReverb;
+    }
+
+    public boolean isVirtualizerSupported() {
+        return virtualizer != null;
+    }
+
+    public boolean isBassBoostSupported() {
+        return bassBoost != null;
+    }
+
+    public boolean isReverbSupported() {
+        return presetReverb != null;
+    }
+
+    public boolean isEnhancerSupported() {
+        return loudnessEnhancer != null;
     }
 
     //general equ setting is stored in shared preference to reemove db complications and calls

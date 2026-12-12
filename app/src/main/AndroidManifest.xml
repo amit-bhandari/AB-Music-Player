@@ -21,6 +21,12 @@
     <!-- Needed for android 9 (p)-->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 
+    <queries>
+        <intent>
+            <action android:name="android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL" />
+        </intent>
+    </queries>
+
     <application
         android:name="com.music.player.bhandari.m.MyApp"
         android:allowBackup="true"
