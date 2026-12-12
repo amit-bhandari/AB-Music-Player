@@ -7,7 +7,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.ColorStateList;
-import android.media.audiofx.AudioEffect;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -52,6 +51,7 @@ import com.music.player.bhandari.m.UIElementHelper.TypeFaceHelper;
 import com.music.player.bhandari.m.adapter.AlbumLibraryAdapter;
 import com.music.player.bhandari.m.adapter.SecondaryLibraryAdapter;
 import com.music.player.bhandari.m.customViews.ExpandableTextView;
+import com.music.player.bhandari.m.equalizer.EqualizerHelper;
 import com.music.player.bhandari.m.model.Constants;
 import com.music.player.bhandari.m.model.MusicLibrary;
 import com.music.player.bhandari.m.model.PlaylistManager;
@@ -571,25 +571,8 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
             case R.id.action_settings ->
                     startActivity(new Intent(this, ActivitySettings.class).putExtra("ad", true));
             case R.id.action_sleep_timer -> setSleepTimerDialog(this);
-            case R.id.action_equ -> {
-                Intent intent = new Intent(AudioEffect
-                        .ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL);
-                if (MyApp.getPref().getBoolean(getString(R.string.pref_prefer_system_equ), true)
-                        && (intent.resolveActivity(getPackageManager()) != null)) {
-                    try {
-                        //show system equalizer
-                        startActivityForResult(intent, 0);
-                    } catch (Exception ignored) {
-                    }
-                } else {
-                    //show app equalizer
-                    if (playerService.getEqualizerHelper().isEqualizerSupported()) {
-                        startActivity(new Intent(this, ActivityEqualizer.class));
-                    } else {
-                        Snackbar.make(rootView, R.string.error_equ_not_supported, Snackbar.LENGTH_SHORT).show();
-                    }
-                }
-            }
+            case R.id.action_equ ->
+                    EqualizerHelper.openEqualizer(this, playerService, rootView);
         }
 
         return super.onOptionsItemSelected(item);
