@@ -1098,7 +1098,7 @@ public class ActivitySettings extends AppCompatActivity {
 
                         editor.putString(getString(R.string.pref_excluded_folders), "");
 
-                        editor.putBoolean(getString(R.string.pref_prefer_system_equ), true);
+                        editor.putBoolean(getString(R.string.pref_prefer_system_equ), false);
 
                         editor.putInt(getString(R.string.pref_main_library_back), 0);
 
