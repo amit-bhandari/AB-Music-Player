@@ -15,6 +15,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.media.audiofx.AudioEffect;
 import android.media.audiofx.BassBoost;
+import android.media.audiofx.EnvironmentalReverb;
 import android.media.audiofx.Equalizer;
 import android.media.audiofx.LoudnessEnhancer;
 import android.media.audiofx.PresetReverb;
@@ -64,6 +65,7 @@ import java.util.UUID;
                 EqualizerFixVerificationTest.ShadowPixelEqualizer.class,
                 EqualizerFixVerificationTest.ShadowPixelVirtualizer.class,
                 EqualizerFixVerificationTest.ShadowPixelBassBoost.class,
+                EqualizerFixVerificationTest.ShadowPixelEnvironmentalReverb.class,
                 EqualizerFixVerificationTest.ShadowPixelPresetReverb.class,
                 EqualizerFixVerificationTest.ShadowPixelLoudnessEnhancer.class
         }
@@ -78,6 +80,7 @@ public class EqualizerFixVerificationTest {
         previousLogStream = ShadowLog.stream;
         ShadowPixelEqualizer.reset();
         ShadowPixelBassBoost.reset();
+        ShadowPixelEnvironmentalReverb.reset();
         ShadowPixelPresetReverb.reset();
         ShadowPixelLoudnessEnhancer.reset();
         MyApp.setService(null);
@@ -99,12 +102,12 @@ public class EqualizerFixVerificationTest {
                         PackageManager.GET_PERMISSIONS);
         assertNotNull(info.requestedPermissions);
         assertTrue(
-                "MODIFY_AUDIO_SETTINGS is required for PresetReverb on session 0",
+                "MODIFY_AUDIO_SETTINGS is required for auxiliary reverb on session 0",
                 Arrays.asList(info.requestedPermissions).contains(Manifest.permission.MODIFY_AUDIO_SETTINGS));
     }
 
     @Test
-    public void equalizerHelperSurvivesUnsupportedVirtualizerAndUsesSessionZeroForReverb() {
+    public void equalizerHelperPrefersEnvironmentalReverbOnSessionZeroAndSurvivesUnsupportedVirtualizer() {
         EqualizerHelper helper = new EqualizerHelper(
                 RuntimeEnvironment.getApplication(), TEST_AUDIO_SESSION_ID, true);
 
@@ -115,10 +118,14 @@ public class EqualizerFixVerificationTest {
                 helper.isVirtualizerSupported());
         assertNull(helper.getVirtualizer());
 
-        assertTrue("PresetReverb should succeed when created on session 0 with MODIFY_AUDIO_SETTINGS",
+        assertTrue("EnvironmentalReverb should succeed when created on session 0 with MODIFY_AUDIO_SETTINGS",
                 helper.isReverbSupported());
-        assertEquals("PresetReverb must be created on auxiliary session 0",
-                0, ShadowPixelPresetReverb.lastSessionId);
+        assertTrue(helper.isUsingEnvironmentalReverb());
+        assertEquals("EnvironmentalReverb must be created on auxiliary session 0",
+                0, ShadowPixelEnvironmentalReverb.lastSessionId);
+        assertEquals(202, helper.getReverbEffectId());
+        assertNull("PresetReverb fallback should not be created when EnvironmentalReverb succeeds",
+                helper.getPresetReverb());
 
         assertTrue(helper.isBassBoostSupported());
         assertTrue(helper.isEnhancerSupported());
@@ -127,13 +134,47 @@ public class EqualizerFixVerificationTest {
         assertEquals((short) -1500, helper.clampBandLevel((short) -2400));
         assertEquals((short) 500, helper.clampBandLevel((short) 500));
 
+        helper.applyReverbPreset(1); // Large Hall
+        assertTrue(ShadowPixelEnvironmentalReverb.lastEnabled);
+        assertEquals(3200, ShadowPixelEnvironmentalReverb.lastDecayTime);
+        assertEquals((short) 0, ShadowPixelEnvironmentalReverb.lastRoomLevel);
+
+        helper.applyReverbPreset(0); // None
+        assertFalse(ShadowPixelEnvironmentalReverb.lastEnabled);
+
         helper.releaseEqObjects();
         assertFalse("isEqualizerSupported must be false after releaseEqObjects",
                 helper.isEqualizerSupported());
         assertTrue(ShadowPixelEqualizer.released);
         assertTrue(ShadowPixelBassBoost.released);
-        assertTrue(ShadowPixelPresetReverb.released);
+        assertTrue(ShadowPixelEnvironmentalReverb.released);
         assertTrue("LoudnessEnhancer must also be released", ShadowPixelLoudnessEnhancer.released);
+    }
+
+    @Test
+    public void equalizerHelperFallsBackToPresetReverbWhenEnvironmentalReverbUnsupported() {
+        ShadowPixelEnvironmentalReverb.throwOnInit = true;
+
+        EqualizerHelper helper = new EqualizerHelper(
+                RuntimeEnvironment.getApplication(), TEST_AUDIO_SESSION_ID, true);
+
+        assertTrue(helper.isReverbSupported());
+        assertFalse(helper.isUsingEnvironmentalReverb());
+        assertNull(helper.getEnvironmentalReverb());
+        assertNotNull(helper.getPresetReverb());
+        assertEquals(0, ShadowPixelPresetReverb.lastSessionId);
+        assertEquals(101, helper.getReverbEffectId());
+
+        helper.applyReverbPreset(6); // Plate
+        assertEquals(PresetReverb.PRESET_PLATE, ShadowPixelPresetReverb.lastPreset);
+        assertTrue(ShadowPixelPresetReverb.lastEnabled);
+
+        helper.applyReverbPreset(0); // None
+        assertEquals(PresetReverb.PRESET_NONE, ShadowPixelPresetReverb.lastPreset);
+        assertFalse(ShadowPixelPresetReverb.lastEnabled);
+
+        helper.releaseEqObjects();
+        assertTrue(ShadowPixelPresetReverb.released);
     }
 
     @Test
@@ -142,6 +183,7 @@ public class EqualizerFixVerificationTest {
                 RuntimeEnvironment.getApplication(), 0, true);
         assertFalse(helper.isEqualizerSupported());
         assertNull(helper.getEqualizer());
+        assertNull(helper.getEnvironmentalReverb());
         assertNull(helper.getPresetReverb());
     }
 
@@ -243,7 +285,7 @@ public class EqualizerFixVerificationTest {
         setting.setBassBoost(550);
         setting.setEnhancement(350);
         setting.setVirtualizer(700);
-        setting.setReverb(2);                     // PRESET_LARGEROOM
+        setting.setReverb(2);                     // Large Room
         helper.storeLastEquSetting(setting);
 
         TestablePlayerService service = new TestablePlayerService(helper, TEST_AUDIO_SESSION_ID);
@@ -258,7 +300,8 @@ public class EqualizerFixVerificationTest {
         assertEquals(Short.valueOf((short) 1000), ShadowPixelEqualizer.bandLevels.get((short) 6));
         assertEquals((short) 550, ShadowPixelBassBoost.lastStrength);
         assertEquals(350, ShadowPixelLoudnessEnhancer.lastTargetGain);
-        assertEquals(PresetReverb.PRESET_LARGEROOM, ShadowPixelPresetReverb.lastPreset);
+        assertTrue(ShadowPixelEnvironmentalReverb.lastEnabled);
+        assertEquals(1800, ShadowPixelEnvironmentalReverb.lastDecayTime);
         assertEquals(2, service.lastReverbSendPreset);
     }
 
@@ -308,7 +351,8 @@ public class EqualizerFixVerificationTest {
         assertEquals(Short.valueOf((short) 1000), ShadowPixelEqualizer.bandLevels.get((short) 0));
         assertEquals(450, ShadowPixelLoudnessEnhancer.lastTargetGain);
         assertEquals((short) 650, ShadowPixelBassBoost.lastStrength);
-        assertEquals(PresetReverb.PRESET_LARGEHALL, ShadowPixelPresetReverb.lastPreset);
+        assertTrue(ShadowPixelEnvironmentalReverb.lastEnabled);
+        assertEquals(3200, ShadowPixelEnvironmentalReverb.lastDecayTime);
         assertEquals(1, stubService.lastReverbSendPreset);
 
         // Pause saves settings and marks app not visible
@@ -330,7 +374,7 @@ public class EqualizerFixVerificationTest {
         assertEquals(Short.valueOf((short) 0), ShadowPixelEqualizer.bandLevels.get((short) 0));
         assertEquals(0, ShadowPixelLoudnessEnhancer.lastTargetGain);
         assertEquals((short) 0, ShadowPixelBassBoost.lastStrength);
-        assertEquals(PresetReverb.PRESET_NONE, ShadowPixelPresetReverb.lastPreset);
+        assertFalse(ShadowPixelEnvironmentalReverb.lastEnabled);
         assertEquals(0, stubService.lastReverbSendPreset);
 
         controller.pause().stop().destroy();
@@ -345,6 +389,25 @@ public class EqualizerFixVerificationTest {
         assertEquals(
                 RuntimeEnvironment.getApplication().getString(R.string.error_equ_not_supported),
                 ShadowToast.getTextOfLatestToast());
+    }
+
+    private static void assertModifyAudioSettingsDeclared() {
+        try {
+            PackageInfo info = RuntimeEnvironment.getApplication()
+                    .getPackageManager()
+                    .getPackageInfo(
+                            RuntimeEnvironment.getApplication().getPackageName(),
+                            PackageManager.GET_PERMISSIONS);
+            boolean hasPerm = info.requestedPermissions != null
+                    && Arrays.asList(info.requestedPermissions)
+                            .contains(Manifest.permission.MODIFY_AUDIO_SETTINGS);
+            if (!hasPerm) {
+                throw new RuntimeException(
+                        "Cannot initialize effect engine without MODIFY_AUDIO_SETTINGS Error: -1");
+            }
+        } catch (PackageManager.NameNotFoundException e) {
+            throw new RuntimeException(e);
+        }
     }
 
     private static class StubPlayerService extends PlayerService {
@@ -525,6 +588,98 @@ public class EqualizerFixVerificationTest {
         }
     }
 
+    @Implements(EnvironmentalReverb.class)
+    public static class ShadowPixelEnvironmentalReverb extends ShadowPixelAudioEffect {
+        static int lastSessionId = -1;
+        static boolean throwOnInit;
+        static boolean released;
+        static boolean lastEnabled;
+        static short lastRoomLevel;
+        static int lastDecayTime;
+
+        static void reset() {
+            lastSessionId = -1;
+            throwOnInit = false;
+            released = false;
+            lastEnabled = false;
+            lastRoomLevel = -9000;
+            lastDecayTime = 0;
+        }
+
+        @Implementation
+        protected void __constructor__(int priority, int audioSession) {
+            lastSessionId = audioSession;
+            if (throwOnInit) {
+                throw new RuntimeException("EnvironmentalReverb unsupported");
+            }
+            if (audioSession != 0) {
+                throw new RuntimeException("Auxiliary EnvironmentalReverb requires session 0");
+            }
+            assertModifyAudioSettingsDeclared();
+        }
+
+        @Implementation
+        @Override
+        protected int setEnabled(boolean enabled) {
+            lastEnabled = enabled;
+            return AudioEffect.SUCCESS;
+        }
+
+        @Implementation
+        protected void setRoomLevel(short room) {
+            lastRoomLevel = room;
+        }
+
+        @Implementation
+        protected void setRoomHFLevel(short roomHF) {
+        }
+
+        @Implementation
+        protected void setDecayTime(int decayTime) {
+            lastDecayTime = decayTime;
+        }
+
+        @Implementation
+        protected void setDecayHFRatio(short decayHFRatio) {
+        }
+
+        @Implementation
+        protected void setReflectionsLevel(short reflectionsLevel) {
+        }
+
+        @Implementation
+        protected void setReflectionsDelay(int reflectionsDelay) {
+        }
+
+        @Implementation
+        protected void setReverbLevel(short reverbLevel) {
+        }
+
+        @Implementation
+        protected void setReverbDelay(int reverbDelay) {
+        }
+
+        @Implementation
+        protected void setDiffusion(short diffusion) {
+        }
+
+        @Implementation
+        protected void setDensity(short density) {
+        }
+
+        @Implementation
+        @Override
+        protected int getId() {
+            return 202;
+        }
+
+        @Implementation
+        @Override
+        protected void release() {
+            released = true;
+        }
+    }
+
     /**
      * Simulates Android 16+ enforcement where auxiliary PresetReverb fails on non-zero audio sessions
      * and requires MODIFY_AUDIO_SETTINGS when created on output mix session 0.
@@ -533,11 +688,13 @@ public class EqualizerFixVerificationTest {
     public static class ShadowPixelPresetReverb extends ShadowPixelAudioEffect {
         static int lastSessionId = -1;
         static boolean released;
+        static boolean lastEnabled;
         static short lastPreset;
 
         static void reset() {
             lastSessionId = -1;
             released = false;
+            lastEnabled = false;
             lastPreset = 0;
         }
 
@@ -548,27 +705,13 @@ public class EqualizerFixVerificationTest {
                 throw new RuntimeException(
                         "Cannot initialize effect engine for type: 47382d60-ddd8-11db-bf3a-0002a5d5c51b Error: -3");
             }
-            try {
-                PackageInfo info = RuntimeEnvironment.getApplication()
-                        .getPackageManager()
-                        .getPackageInfo(
-                                RuntimeEnvironment.getApplication().getPackageName(),
-                                PackageManager.GET_PERMISSIONS);
-                boolean hasPerm = info.requestedPermissions != null
-                        && Arrays.asList(info.requestedPermissions)
-                                .contains(Manifest.permission.MODIFY_AUDIO_SETTINGS);
-                if (!hasPerm) {
-                    throw new RuntimeException(
-                            "Cannot initialize effect engine for type: 47382d60-ddd8-11db-bf3a-0002a5d5c51b Error: -1");
-                }
-            } catch (PackageManager.NameNotFoundException e) {
-                throw new RuntimeException(e);
-            }
+            assertModifyAudioSettingsDeclared();
         }
 
         @Implementation
         @Override
         protected int setEnabled(boolean enabled) {
+            lastEnabled = enabled;
             return AudioEffect.SUCCESS;
         }
 
