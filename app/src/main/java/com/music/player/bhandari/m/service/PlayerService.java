@@ -36,7 +36,6 @@ import android.media.MediaMetadata;
 import android.media.MediaPlayer;
 import android.media.audiofx.AudioEffect;
 import android.media.audiofx.Equalizer;
-import android.media.audiofx.PresetReverb;
 import android.os.Binder;
 import android.os.Build;
 import android.os.Bundle;
@@ -137,6 +136,7 @@ public class PlayerService extends Service implements
     //equlizer helper
     protected EqualizerHelper mEqualizerHelper;
     private boolean isMediaPlayerPrepared;
+    private boolean isMediaPlayerPreparing;
     private int currentReverbPreset;
 
     //Bluetooth callback receivers
@@ -216,8 +216,9 @@ public class PlayerService extends Service implements
         mediaPlayer.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
             @Override
             public void onPrepared(MediaPlayer mp) {
+                isMediaPlayerPreparing = false;
                 isMediaPlayerPrepared = true;
-                attachReverbAuxEffect();
+                attachReverbAuxEffect(true);
                 if (playAfterPrepare) {
                     mediaPlayer.start();
                 } else {
@@ -234,6 +235,7 @@ public class PlayerService extends Service implements
         mediaPlayer.setOnErrorListener(new MediaPlayer.OnErrorListener() {
             @Override
             public boolean onError(MediaPlayer mediaPlayer, int i, int i1) {
+                isMediaPlayerPreparing = false;
                 isMediaPlayerPrepared = false;
                 Log.d("PlayerService", "onError: " + mediaPlayer + " " + i + " " + i1);
                 return false;
@@ -251,6 +253,14 @@ public class PlayerService extends Service implements
         currentTrackPosition = -1;
         setStatus(STOPPED);
         playerBinder = new PlayerBinder();
+
+        initAudioFX();
+
+        try {
+            applyMediaPlayerEQ();
+        } catch (IllegalArgumentException e) {
+            e.printStackTrace();
+        }
 
         try {
             restoreTracklist();
@@ -294,14 +304,6 @@ public class PlayerService extends Service implements
         TelephonyManager mgr = (TelephonyManager) getSystemService(TELEPHONY_SERVICE);
         if (mgr != null) {
             mgr.listen(phoneStateListener, PhoneStateListener.LISTEN_CALL_STATE);
-        }
-
-        initAudioFX();
-
-        try {
-            applyMediaPlayerEQ();
-        } catch (IllegalArgumentException e) {
-            e.printStackTrace();
         }
 
         //bluetooth callback receiver
@@ -641,8 +643,8 @@ public class PlayerService extends Service implements
                     && MyApp.getPref().getBoolean("pref_equ_enabled", true);
             mEqualizerHelper = new EqualizerHelper(getApplicationContext(), mediaPlayer.getAudioSessionId(),
                     enableBuiltInEffects);
-            if (isMediaPlayerPrepared) {
-                attachReverbAuxEffect();
+            if (isMediaPlayerPrepared && !isMediaPlayerPreparing) {
+                attachReverbAuxEffect(true);
             }
         } catch (UnsupportedOperationException e) {
             e.printStackTrace();
@@ -652,31 +654,28 @@ public class PlayerService extends Service implements
 
     }
 
-    private void attachReverbAuxEffect() {
-        if (isMediaPlayerPrepared
+    private void attachReverbAuxEffect(boolean playerInValidState) {
+        if (playerInValidState
                 && mediaPlayer != null
                 && mEqualizerHelper != null
                 && mEqualizerHelper.isReverbSupported()) {
             try {
-                mediaPlayer.attachAuxEffect(mEqualizerHelper.getPresetReverb().getId());
-                mediaPlayer.setAuxEffectSendLevel(currentReverbPreset > 0 ? 1.0f : 0.0f);
+                int reverbEffectId = mEqualizerHelper.getReverbEffectId();
+                if (reverbEffectId > 0) {
+                    mediaPlayer.attachAuxEffect(reverbEffectId);
+                    boolean sendActive = currentReverbPreset > 0 && mEqualizerHelper.isEffectsEnabled();
+                    mediaPlayer.setAuxEffectSendLevel(sendActive ? 1.0f : 0.0f);
+                }
             } catch (Exception e) {
-                Log.w("PlayerService", "Unable to attach PresetReverb aux effect", e);
+                Log.w("PlayerService", "Unable to attach reverb aux effect", e);
             }
         }
     }
 
     public void updateReverbSendLevel(int reverbPreset) {
         currentReverbPreset = reverbPreset;
-        if (isMediaPlayerPrepared
-                && mediaPlayer != null
-                && mEqualizerHelper != null
-                && mEqualizerHelper.isReverbSupported()) {
-            try {
-                mediaPlayer.setAuxEffectSendLevel(reverbPreset > 0 ? 1.0f : 0.0f);
-            } catch (Exception e) {
-                Log.w("PlayerService", "Unable to update PresetReverb send level", e);
-            }
+        if (isMediaPlayerPrepared && !isMediaPlayerPreparing) {
+            attachReverbAuxEffect(true);
         }
     }
 
@@ -742,24 +741,10 @@ public class PlayerService extends Service implements
         if (mEqualizerHelper.isReverbSupported()) {
             try {
                 int reverbValue = equalizerSetting.getReverb();
-                if (reverbValue == 0) {
-                    mEqualizerHelper.getPresetReverb().setPreset(PresetReverb.PRESET_NONE);
-                } else if (reverbValue == 1) {
-                    mEqualizerHelper.getPresetReverb().setPreset(PresetReverb.PRESET_LARGEHALL);
-                } else if (reverbValue == 2) {
-                    mEqualizerHelper.getPresetReverb().setPreset(PresetReverb.PRESET_LARGEROOM);
-                } else if (reverbValue == 3) {
-                    mEqualizerHelper.getPresetReverb().setPreset(PresetReverb.PRESET_MEDIUMHALL);
-                } else if (reverbValue == 4) {
-                    mEqualizerHelper.getPresetReverb().setPreset(PresetReverb.PRESET_MEDIUMROOM);
-                } else if (reverbValue == 5) {
-                    mEqualizerHelper.getPresetReverb().setPreset(PresetReverb.PRESET_SMALLROOM);
-                } else if (reverbValue == 6) {
-                    mEqualizerHelper.getPresetReverb().setPreset(PresetReverb.PRESET_PLATE);
-                }
+                mEqualizerHelper.applyReverbPreset(reverbValue);
                 updateReverbSendLevel(reverbValue);
             } catch (Exception e) {
-                Log.w("PlayerService", "Unable to apply preset reverb setting", e);
+                Log.w("PlayerService", "Unable to apply reverb setting", e);
             }
         }
 
@@ -1184,6 +1169,9 @@ public class PlayerService extends Service implements
         try {
             file = new FileInputStream(new File(currentTrack.getFilePath()));
             mediaPlayer.setDataSource(file.getFD());
+            attachReverbAuxEffect(true);
+            isMediaPlayerPrepared = false;
+            isMediaPlayerPreparing = true;
             mediaPlayer.prepareAsync();
             playAfterPrepare = true;
             //mediaPlayer.prepare();
@@ -1295,6 +1283,7 @@ public class PlayerService extends Service implements
 
     public void stop() {
         isMediaPlayerPrepared = false;
+        isMediaPlayerPreparing = false;
         try {
             if (mediaPlayer.isPlaying()) {
                 mediaPlayer.pause();
@@ -1520,6 +1509,7 @@ public class PlayerService extends Service implements
         }
 
         isMediaPlayerPrepared = false;
+        isMediaPlayerPreparing = false;
         mediaPlayer.stop();
         mediaPlayer.reset();
         mediaPlayer.release();
@@ -1612,6 +1602,9 @@ public class PlayerService extends Service implements
         try {
             file = new FileInputStream(new File(currentTrack.getFilePath()));
             mediaPlayer.setDataSource(file.getFD());
+            attachReverbAuxEffect(true);
+            isMediaPlayerPrepared = false;
+            isMediaPlayerPreparing = true;
             mediaPlayer.prepareAsync();
             playAfterPrepare = false;
             setStatus(PAUSED);
