@@ -27,6 +27,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -59,7 +60,14 @@ public class MusicLibrary {
     private int libraryLoadCounter;
 
     //artist photo urls for art library fragment only
-    private static final HashMap<String, String> artistUrls = new HashMap<>();
+    private static final Object ARTIST_URLS_LOCK = new Object();
+    private static final ConcurrentHashMap<String, String> artistUrls = new ConcurrentHashMap<String, String>() {
+        @Override
+        public String get(Object key) {
+            return key == null ? null : super.get(key);
+        }
+    };
+    private static final AtomicInteger artistUrlsVersion = new AtomicInteger(0);
 
     //short clip time
     private int SHORT_CLIPS_TIME_IN_MS;
@@ -699,12 +707,58 @@ public class MusicLibrary {
         int _ID = 0;
     }
 
-    private synchronized void updateArtistInfo() {
-        artistUrls.clear();
-        artistUrls.putAll(OfflineStorageArtistBio.getArtistImageUrls());
+    private void updateArtistInfo() {
+        HashMap<String, String> fetchedUrls = OfflineStorageArtistBio.getArtistImageUrls();
+        synchronized (ARTIST_URLS_LOCK) {
+            boolean changed = false;
+            for (Map.Entry<String, String> entry : fetchedUrls.entrySet()) {
+                String key = entry.getKey();
+                String value = entry.getValue();
+                if (key != null && value != null && !value.isEmpty()) {
+                    String trimmed = key.trim();
+                    if (!trimmed.isEmpty()) {
+                        if (!value.equals(artistUrls.put(key, value))) {
+                            changed = true;
+                        }
+                        if (!trimmed.equals(key) && !value.equals(artistUrls.put(trimmed, value))) {
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            if (changed) {
+                artistUrlsVersion.incrementAndGet();
+            }
+        }
     }
 
-    public @NonNull HashMap<String, String> getArtistUrls() {
+    public void putArtistUrl(String artist, String url) {
+        if (artist == null || url == null || url.isEmpty()) {
+            return;
+        }
+        String trimmed = artist.trim();
+        if (trimmed.isEmpty()) {
+            return;
+        }
+        synchronized (ARTIST_URLS_LOCK) {
+            boolean changed = false;
+            if (!url.equals(artistUrls.put(artist, url))) {
+                changed = true;
+            }
+            if (!trimmed.equals(artist) && !url.equals(artistUrls.put(trimmed, url))) {
+                changed = true;
+            }
+            if (changed) {
+                artistUrlsVersion.incrementAndGet();
+            }
+        }
+    }
+
+    public int getArtistUrlsVersion() {
+        return artistUrlsVersion.get();
+    }
+
+    public @NonNull Map<String, String> getArtistUrls() {
         return artistUrls;
     }
 
