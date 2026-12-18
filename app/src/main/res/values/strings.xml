@@ -523,7 +523,7 @@
     <string name="title_remove_watermark">Remove Watermark</string>
 
 
-    <string name="whats_new"><![CDATA[ Bug fixes & improvements \n\n * Fixed equalizer not supported error on Pixel and newer Android devices! \n * Fixed stretched splash screen on tall displays! ]]></string>
+    <string name="whats_new">• Fixed equalizer reverb presets not having an audible effect during playback!\n\n• Fixed back gesture exiting the app immediately instead of going back or asking to press again!</string>
 
     <!-- Request notification access-->
     <string name="instant_lyrics">Instant Lyrics</string>
