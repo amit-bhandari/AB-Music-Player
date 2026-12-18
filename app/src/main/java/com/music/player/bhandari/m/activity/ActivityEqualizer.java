@@ -2,7 +2,6 @@ package com.music.player.bhandari.m.activity;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.media.audiofx.PresetReverb;
 import android.os.Bundle;
 import android.text.InputType;
 import android.util.Log;
@@ -591,30 +590,9 @@ public class ActivityEqualizer extends AppCompatActivity {
                 return;
             }
             try {
-                if (index == 0) {
-                    helper.getPresetReverb().setPreset(PresetReverb.PRESET_NONE);
-                    reverbSetting = 0;
-                } else if (index == 1) {
-                    helper.getPresetReverb().setPreset(PresetReverb.PRESET_LARGEHALL);
-                    reverbSetting = 1;
-                } else if (index == 2) {
-                    helper.getPresetReverb().setPreset(PresetReverb.PRESET_LARGEROOM);
-                    reverbSetting = 2;
-                } else if (index == 3) {
-                    helper.getPresetReverb().setPreset(PresetReverb.PRESET_MEDIUMHALL);
-                    reverbSetting = 3;
-                } else if (index == 4) {
-                    helper.getPresetReverb().setPreset(PresetReverb.PRESET_MEDIUMROOM);
-                    reverbSetting = 4;
-                } else if (index == 5) {
-                    helper.getPresetReverb().setPreset(PresetReverb.PRESET_SMALLROOM);
-                    reverbSetting = 5;
-                } else if (index == 6) {
-                    helper.getPresetReverb().setPreset(PresetReverb.PRESET_PLATE);
-                    reverbSetting = 6;
-                } else {
-                    reverbSetting = 0;
-                }
+                int selectedPreset = (index >= 0 && index <= 6) ? index : 0;
+                helper.applyReverbPreset(selectedPreset);
+                reverbSetting = selectedPreset;
                 if (MyApp.getService() != null) {
                     MyApp.getService().updateReverbSendLevel(reverbSetting);
                 }

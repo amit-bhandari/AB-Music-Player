@@ -37,6 +37,7 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme"
         android:requestLegacyExternalStorage="true"
+        android:enableOnBackInvokedCallback="false"
         tools:ignore="AllowBackup,UnusedAttribute,LockedOrientationActivity">
 
         <uses-library android:name="org.apache.http.legacy" android:required="false" />
