@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
@@ -154,6 +155,13 @@ public class ActivityTagEditor extends AppCompatActivity implements View.OnClick
 
         //get current tags from audio file and populate the fields
         setTagsFromContent();
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                handleBackPressed();
+            }
+        });
 
     }
 
@@ -432,31 +440,26 @@ public class ActivityTagEditor extends AppCompatActivity implements View.OnClick
             case KeyEvent.KEYCODE_MEDIA_PAUSE:
             case KeyEvent.KEYCODE_MEDIA_PLAY:
                 MyApp.getService().play();
-                break;
+                return true;
 
             case KeyEvent.KEYCODE_MEDIA_NEXT:
                 MyApp.getService().nextTrack();
-                break;
+                return true;
 
             case KeyEvent.KEYCODE_MEDIA_PREVIOUS:
                 MyApp.getService().prevTrack();
-                break;
+                return true;
 
             case KeyEvent.KEYCODE_MEDIA_STOP:
                 MyApp.getService().stop();
-                break;
-
-            case KeyEvent.KEYCODE_BACK:
-                onBackPressed();
-                break;
+                return true;
         }
 
-        return false;
+        return super.onKeyDown(keyCode, event);
     }
 
 
-    @Override
-    public void onBackPressed() {
+    private void handleBackPressed() {
         readValues();
         if (fChanged) {
             unsavedDataAlert();

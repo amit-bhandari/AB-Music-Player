@@ -141,15 +141,25 @@ public class ActivityAboutUs extends AppCompatActivity {
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         switch (keyCode) {
-            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY ->
-                    MyApp.getService().play();
-            case KeyEvent.KEYCODE_MEDIA_NEXT -> MyApp.getService().nextTrack();
-            case KeyEvent.KEYCODE_MEDIA_PREVIOUS -> MyApp.getService().prevTrack();
-            case KeyEvent.KEYCODE_MEDIA_STOP -> MyApp.getService().stop();
-            case KeyEvent.KEYCODE_BACK -> onBackPressed();
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY -> {
+                MyApp.getService().play();
+                return true;
+            }
+            case KeyEvent.KEYCODE_MEDIA_NEXT -> {
+                MyApp.getService().nextTrack();
+                return true;
+            }
+            case KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
+                MyApp.getService().prevTrack();
+                return true;
+            }
+            case KeyEvent.KEYCODE_MEDIA_STOP -> {
+                MyApp.getService().stop();
+                return true;
+            }
         }
 
-        return false;
+        return super.onKeyDown(keyCode, event);
     }
 
     @Override

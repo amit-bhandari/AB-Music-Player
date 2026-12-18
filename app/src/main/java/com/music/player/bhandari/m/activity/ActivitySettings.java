@@ -29,6 +29,7 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
@@ -145,6 +146,13 @@ public class ActivitySettings extends AppCompatActivity {
 
         getFragmentManager().beginTransaction().replace(R.id.linear_layout_fragment, new MyPreferenceFragment())
                 .commit();
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                navigateBack();
+            }
+        });
     }
 
     @Override
@@ -152,8 +160,7 @@ public class ActivitySettings extends AppCompatActivity {
         super.attachBaseContext(ViewPumpContextWrapper.wrap(newBase));
     }
 
-    @Override
-    public void onBackPressed() {
+    private void navigateBack() {
         switch (launchedFrom) {
             case Constants.PREF_LAUNCHED_FROM.MAIN:
                 startActivity(new Intent(this, ActivityMain.class));
@@ -172,7 +179,7 @@ public class ActivitySettings extends AppCompatActivity {
                 break;
         }
         overridePendingTransition(android.R.anim.slide_in_left, android.R.anim.slide_out_right);
-        super.onBackPressed();
+        finish();
     }
 
     @Override
@@ -198,34 +205,30 @@ public class ActivitySettings extends AppCompatActivity {
             case KeyEvent.KEYCODE_MEDIA_PAUSE:
             case KeyEvent.KEYCODE_MEDIA_PLAY:
                 playerService.play();
-                break;
+                return true;
 
             case KeyEvent.KEYCODE_MEDIA_NEXT:
                 playerService.nextTrack();
-                break;
+                return true;
 
             case KeyEvent.KEYCODE_MEDIA_PREVIOUS:
                 playerService.prevTrack();
-                break;
+                return true;
 
             case KeyEvent.KEYCODE_MEDIA_STOP:
                 playerService.stop();
-                break;
-
-            case KeyEvent.KEYCODE_BACK:
-                onBackPressed();
-                break;
+                return true;
         }
 
-        return false;
+        return super.onKeyDown(keyCode, event);
     }
 
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         switch (item.getItemId()) {
             case android.R.id.home:
-                onBackPressed();
-                break;
+                getOnBackPressedDispatcher().onBackPressed();
+                return true;
         }
 
         return super.onOptionsItemSelected(item);
