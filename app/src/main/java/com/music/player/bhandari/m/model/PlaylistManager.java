@@ -21,10 +21,15 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.ConcurrentModificationException;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Copyright 2017 Amit Bhandari AB
@@ -62,6 +67,13 @@ public class PlaylistManager {
 
     private static HashMap<String, Integer> trackCount;
     private static HashMap<String, Long> listOfPlaylists = new HashMap<>();   //cache playlist list to avoid unnecessary db calls
+    private final ExecutorService populateExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService queueSaveExecutor = Executors.newSingleThreadExecutor();
+    private final AtomicLong queueSaveGeneration = new AtomicLong(0);
+    private final Object queueSaveLock = new Object();
+    private Set<Long> lastCommittedQueueIds;
+    private Set<Long> inFlightQueueIds;
+    private Future<?> latestQueueSaveFuture;
 
     private PlaylistManager(Context context) {
         this.context = context;
@@ -78,37 +90,107 @@ public class PlaylistManager {
     }
 
     void PopulateUserMusicTable() {
-        Executors.newSingleThreadExecutor().execute(new Runnable() {
+        populateExecutor.execute(new Runnable() {
             @Override
             public void run() {
                 try {
                     Log.v(Constants.TAG, "populating");
                     //DbHelperUserMusicData dbHelperUserMusicData = new DbHelperUserMusicData(context);
                     SQLiteDatabase db = dbHelperUserMusicData.getWritableDatabase();
-                    Cursor cur;
-                    //ArrayList<dataItem> dataItems = MusicLibrary.getInstance().getDataItemsForTracks();
-                    for (dataItem item : MusicLibrary.getInstance().getDataItemsForTracks().values()) {
-                        //check if song already contains in db, if no, add it
-                        String where = DbHelperUserMusicData.KEY_ID + " = "
-                                + item.id;
-                        cur = db.query(DbHelperUserMusicData.TABLE_NAME
-                                , new String[]{DbHelperUserMusicData.KEY_ID}
-                                , where, null, null, null, null, null);
-                        if (cur.getCount() == 0) {
-                            ContentValues c = new ContentValues();
-                            c.put(DbHelperUserMusicData.KEY_TITLE, item.title);
-                            c.put(DbHelperUserMusicData.KEY_ID, item.id);
-                            c.put(DbHelperUserMusicData.KEY_COUNT, 0);
-                            c.put(DbHelperUserMusicData.KEY_FAV, 0);
-                            c.put(DbHelperUserMusicData.KEY_TIME_STAMP, 0);
-                            c.put(DbHelperUserMusicData.KEY_LAST_PLAYING_QUEUE, 0);
-                            db.insert(DbHelperUserMusicData.TABLE_NAME, null, c);
+                    dbHelperUserMusicData.onCreate(db);
+                    ArrayList<dataItem> items;
+                    synchronized (MusicLibrary.getInstance().getDataItemsForTracks()) {
+                        items = new ArrayList<>(MusicLibrary.getInstance().getDataItemsForTracks().values());
+                    }
+                    if (items.isEmpty()) {
+                        return;
+                    }
+
+                    HashMap<Long, String> existingRows = new HashMap<>();
+                    Cursor cur = db.query(DbHelperUserMusicData.TABLE_NAME
+                            , new String[]{DbHelperUserMusicData.KEY_ID, DbHelperUserMusicData.KEY_TITLE}
+                            , null, null, null, null, null);
+                    try {
+                        while (cur.moveToNext()) {
+                            if (cur.isNull(0)) {
+                                continue;
+                            }
+                            long existingId = cur.getLong(0);
+                            String existingTitle = cur.getString(1);
+                            String prevTitle = existingRows.get(existingId);
+                            if (prevTitle == null || prevTitle.isEmpty()) {
+                                existingRows.put(existingId, existingTitle != null ? existingTitle : "");
+                            }
                         }
+                    } finally {
                         cur.close();
                     }
+
+                    ArrayList<dataItem> missingItems = new ArrayList<>();
+                    ArrayList<dataItem> titleBackfillItems = new ArrayList<>();
+                    for (dataItem item : items) {
+                        if (!existingRows.containsKey(item.id)) {
+                            missingItems.add(item);
+                            existingRows.put(item.id, item.title != null ? item.title : "");
+                        } else {
+                            String existingTitle = existingRows.get(item.id);
+                            if ((existingTitle == null || existingTitle.isEmpty())
+                                    && item.title != null && !item.title.isEmpty()) {
+                                titleBackfillItems.add(item);
+                                existingRows.put(item.id, item.title);
+                            }
+                        }
+                    }
+
+                    if (missingItems.isEmpty() && titleBackfillItems.isEmpty()) {
+                        return;
+                    }
+
+                    db.beginTransaction();
+                    try {
+                        for (dataItem item : missingItems) {
+                            Cursor checkCur = db.query(DbHelperUserMusicData.TABLE_NAME
+                                    , new String[]{DbHelperUserMusicData.KEY_ID}
+                                    , DbHelperUserMusicData.KEY_ID + " = ?"
+                                    , new String[]{String.valueOf(item.id)}, null, null, null, "1");
+                            boolean exists;
+                            try {
+                                exists = checkCur.getCount() > 0;
+                            } finally {
+                                checkCur.close();
+                            }
+                            if (!exists) {
+                                ContentValues c = new ContentValues();
+                                c.put(DbHelperUserMusicData.KEY_TITLE, item.title);
+                                c.put(DbHelperUserMusicData.KEY_ID, item.id);
+                                c.put(DbHelperUserMusicData.KEY_COUNT, 0);
+                                c.put(DbHelperUserMusicData.KEY_FAV, 0);
+                                c.put(DbHelperUserMusicData.KEY_TIME_STAMP, 0);
+                                c.put(DbHelperUserMusicData.KEY_LAST_PLAYING_QUEUE, 0);
+                                db.insert(DbHelperUserMusicData.TABLE_NAME, null, c);
+                            } else if (item.title != null && !item.title.isEmpty()) {
+                                ContentValues c = new ContentValues();
+                                c.put(DbHelperUserMusicData.KEY_TITLE, item.title);
+                                db.update(DbHelperUserMusicData.TABLE_NAME, c
+                                        , DbHelperUserMusicData.KEY_ID + " = ? AND ("
+                                                + DbHelperUserMusicData.KEY_TITLE + " IS NULL OR "
+                                                + DbHelperUserMusicData.KEY_TITLE + " = '')"
+                                        , new String[]{String.valueOf(item.id)});
+                            }
+                        }
+                        for (dataItem item : titleBackfillItems) {
+                            ContentValues c = new ContentValues();
+                            c.put(DbHelperUserMusicData.KEY_TITLE, item.title);
+                            db.update(DbHelperUserMusicData.TABLE_NAME, c
+                                    , DbHelperUserMusicData.KEY_ID + " = ?"
+                                    , new String[]{String.valueOf(item.id)});
+                        }
+                        db.setTransactionSuccessful();
+                    } finally {
+                        db.endTransaction();
+                    }
                 } catch (Exception e) {
-                    //igore any exception
-                    //concurrent modification exception
+                    Log.w("PlaylistManager", "PopulateUserMusicTable: error populating table", e);
                 }
             }
         });
@@ -523,48 +605,126 @@ public class PlaylistManager {
     }
 
     public void StoreLastPlayingQueueNew(final ArrayList<Long> tracklist) {
+        StoreLastPlayingQueueNew(tracklist, false);
+    }
+
+    public void StoreLastPlayingQueueNew(final ArrayList<Long> tracklist, final boolean waitForCompletion) {
         if (tracklist == null || tracklist.isEmpty()) {
             return;
         }
 
-        Executors.newSingleThreadExecutor().execute(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    SQLiteDatabase db = dbHelperUserMusicData.getWritableDatabase();
-                    dbHelperUserMusicData.onCreate(db);
+        final LinkedHashSet<Long> validIds = new LinkedHashSet<>();
+        for (Long id : tracklist) {
+            if (id != null && id >= 0) {
+                validIds.add(id);
+            }
+        }
+        if (validIds.isEmpty()) {
+            return;
+        }
 
-                    db.beginTransaction();
-                    try {
-                        //clear column first
-                        ContentValues c = new ContentValues();
-                        c.put(DbHelperUserMusicData.KEY_LAST_PLAYING_QUEUE, 0);
-                        db.update(DbHelperUserMusicData.TABLE_NAME, c, null, null);
-
-                        ContentValues updateValues = new ContentValues();
-                        updateValues.put(DbHelperUserMusicData.KEY_LAST_PLAYING_QUEUE, 1);
-                        for (long id : tracklist) {
-                            db.update(DbHelperUserMusicData.TABLE_NAME, updateValues, DbHelperUserMusicData.KEY_ID + "= ?", new String[]{id + ""});
+        final Future<?> futureToWait;
+        synchronized (queueSaveLock) {
+            boolean hasInFlight = latestQueueSaveFuture != null && !latestQueueSaveFuture.isDone();
+            if (!hasInFlight && validIds.equals(lastCommittedQueueIds)) {
+                return;
+            }
+            if (hasInFlight && validIds.equals(inFlightQueueIds)) {
+                futureToWait = latestQueueSaveFuture;
+            } else {
+                final long generation = queueSaveGeneration.incrementAndGet();
+                inFlightQueueIds = validIds;
+                latestQueueSaveFuture = queueSaveExecutor.submit(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!waitForCompletion && generation != queueSaveGeneration.get()) {
+                            return;
                         }
-                        db.setTransactionSuccessful();
-                    } catch (ConcurrentModificationException ignored) {
-                        //other instance of this thread started, ignore this exception
-                        //let other thread save the queue, exit this thread
-                        Log.d("PlaylistManager", "run: Error storing queue : Concurrrent modification");
-                    } catch (Exception ignored) {
-
-                    } finally {
-                        db.endTransaction();
+                        storeLastPlayingQueueSync(validIds);
                     }
-                } catch (Exception ignored) {
+                });
+                futureToWait = latestQueueSaveFuture;
+            }
+        }
 
+        if (waitForCompletion && futureToWait != null) {
+            try {
+                futureToWait.get(1000, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (Exception e) {
+                Log.w("PlaylistManager", "StoreLastPlayingQueueNew: flush wait failed", e);
+            }
+        }
+    }
+
+    private void storeLastPlayingQueueSync(final Set<Long> validIds) {
+        synchronized (queueSaveLock) {
+            if (validIds.equals(lastCommittedQueueIds)) {
+                return;
+            }
+        }
+        try {
+            SQLiteDatabase db = dbHelperUserMusicData.getWritableDatabase();
+            dbHelperUserMusicData.onCreate(db);
+
+            boolean committed = false;
+            db.beginTransaction();
+            try {
+                //clear column first
+                ContentValues c = new ContentValues();
+                c.put(DbHelperUserMusicData.KEY_LAST_PLAYING_QUEUE, 0);
+                db.update(DbHelperUserMusicData.TABLE_NAME, c, null, null);
+
+                ContentValues updateValues = new ContentValues();
+                updateValues.put(DbHelperUserMusicData.KEY_LAST_PLAYING_QUEUE, 1);
+                for (Long id : validIds) {
+                    int updated = db.update(DbHelperUserMusicData.TABLE_NAME, updateValues,
+                            DbHelperUserMusicData.KEY_ID + "= ?", new String[]{String.valueOf(id)});
+                    if (updated == 0) {
+                        String title = MusicLibrary.getInstance().getTrackMap().get(id);
+                        ContentValues insertValues = new ContentValues();
+                        insertValues.put(DbHelperUserMusicData.KEY_TITLE, title != null ? title : "");
+                        insertValues.put(DbHelperUserMusicData.KEY_ID, id);
+                        insertValues.put(DbHelperUserMusicData.KEY_COUNT, 0);
+                        insertValues.put(DbHelperUserMusicData.KEY_FAV, 0);
+                        insertValues.put(DbHelperUserMusicData.KEY_TIME_STAMP, 0);
+                        insertValues.put(DbHelperUserMusicData.KEY_LAST_PLAYING_QUEUE, 1);
+                        db.insert(DbHelperUserMusicData.TABLE_NAME, null, insertValues);
+                    }
+                }
+                db.setTransactionSuccessful();
+                committed = true;
+            } catch (Exception e) {
+                Log.w("PlaylistManager", "storeLastPlayingQueueSync: error storing queue", e);
+            } finally {
+                db.endTransaction();
+            }
+            if (committed) {
+                synchronized (queueSaveLock) {
+                    lastCommittedQueueIds = validIds;
                 }
             }
-        });
-
+        } catch (Exception e) {
+            Log.w("PlaylistManager", "storeLastPlayingQueueSync: failed to persist last playing queue", e);
+        }
     }
 
     public ArrayList<Long> RestoreLastPlayingQueueNew() {
+        Future<?> pendingFuture;
+        synchronized (queueSaveLock) {
+            pendingFuture = latestQueueSaveFuture;
+        }
+        if (pendingFuture != null && !pendingFuture.isDone()) {
+            try {
+                pendingFuture.get(500, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (Exception e) {
+                Log.w("PlaylistManager", "RestoreLastPlayingQueueNew: failed waiting for pending queue save", e);
+            }
+        }
+
 //        DbHelperUserMusicData dbHelperUserMusicData = new DbHelperUserMusicData(context);
         SQLiteDatabase db = dbHelperUserMusicData.getReadableDatabase();
         dbHelperUserMusicData.onCreate(db);
