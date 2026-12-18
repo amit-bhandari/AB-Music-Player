@@ -391,8 +391,8 @@ public class FolderLibraryAdapter extends RecyclerView.Adapter<FolderLibraryAdap
         text.setTypeface(TypeFaceHelper.getTypeFace(context));
 
         if (clickedFile.isFile()) {
-            int id = MusicLibrary.getInstance().getIdFromFilePath(clickedFile.getAbsolutePath());
-            if (id != -1) {
+            long id = MusicLibrary.getInstance().getIdFromFilePath(clickedFile.getAbsolutePath());
+            if (id != -1L) {
                 text.setText(UtilityFun.trackInfoBuild(id).toString());
             } else {
                 text.setText(context.getString(R.string.no_info_available));
@@ -460,34 +460,36 @@ public class FolderLibraryAdapter extends RecyclerView.Adapter<FolderLibraryAdap
     }
 
     private void AddToPlaylist() {
-        ArrayList<Integer> temp = new ArrayList<>();
+        ArrayList<Long> temp = new ArrayList<>();
         long[] ids;
         if (clickedFile.isFile()) {
-            int id = MusicLibrary.getInstance().getIdFromFilePath(clickedFile.getAbsolutePath());
-            ids = new long[temp.size()];
-            for (int i = 0; i < ids.length; i++) {
-                ids[i] = temp.get(i);
+            long id = MusicLibrary.getInstance().getIdFromFilePath(clickedFile.getAbsolutePath());
+            if (id != -1L) {
+                temp.add(id);
             }
-            UtilityFun.AddToPlaylist(context, ids);
         } else {
             File[] fileList = clickedFile.listFiles();
-            for (File f : fileList) {
-                if (isFileExtensionValid(f)) {
-                    int id = MusicLibrary.getInstance().getIdFromFilePath(f.getAbsolutePath());
-                    temp.add(id);
+            if (fileList != null) {
+                for (File f : fileList) {
+                    if (isFileExtensionValid(f)) {
+                        long id = MusicLibrary.getInstance().getIdFromFilePath(f.getAbsolutePath());
+                        if (id != -1L) {
+                            temp.add(id);
+                        }
+                    }
                 }
             }
-            if (temp.isEmpty()) {
-                //Toast.makeText(context,"Nothing to add!",Toast.LENGTH_LONG).show();
-                Snackbar.make(viewParent, "Nothing to add!", Snackbar.LENGTH_SHORT).show();
-                return;
-            }
-            ids = new long[temp.size()];
-            for (int i = 0; i < ids.length; i++) {
-                ids[i] = temp.get(i);
-            }
-            UtilityFun.AddToPlaylist(context, ids);
         }
+        if (temp.isEmpty()) {
+            //Toast.makeText(context,"Nothing to add!",Toast.LENGTH_LONG).show();
+            Snackbar.make(viewParent, "Nothing to add!", Snackbar.LENGTH_SHORT).show();
+            return;
+        }
+        ids = new long[temp.size()];
+        for (int i = 0; i < ids.length; i++) {
+            ids[i] = temp.get(i);
+        }
+        UtilityFun.AddToPlaylist(context, ids);
     }
 
     private void Share() {
@@ -526,18 +528,32 @@ public class FolderLibraryAdapter extends RecyclerView.Adapter<FolderLibraryAdap
         String toastString = (positionToAdd == Constants.ADD_TO_Q.AT_LAST ? context.getString(R.string.added_to_q)
                 : context.getString(R.string.playing_next));
         if (clickedFile.isFile()) {
-            int id = MusicLibrary.getInstance().getIdFromFilePath(clickedFile.getAbsolutePath());
-            playerService.addToQ(id, positionToAdd);
-            Snackbar.make(viewParent, toastString + clickedFile.getName(), Snackbar.LENGTH_SHORT).show();
+            long id = MusicLibrary.getInstance().getIdFromFilePath(clickedFile.getAbsolutePath());
+            if (id != -1L) {
+                playerService.addToQ(id, positionToAdd);
+                Snackbar.make(viewParent, toastString + clickedFile.getName(), Snackbar.LENGTH_SHORT).show();
+            } else {
+                Snackbar.make(viewParent, context.getString(R.string.error_adding_song_to_q), Snackbar.LENGTH_SHORT).show();
+            }
         } else {
             File[] fileList = clickedFile.listFiles();
-            for (File f : fileList) {
-                if (isFileExtensionValid(f)) {
-                    int id = MusicLibrary.getInstance().getIdFromFilePath(f.getAbsolutePath());
-                    playerService.addToQ(id, positionToAdd);
+            boolean addedAny = false;
+            if (fileList != null) {
+                for (File f : fileList) {
+                    if (isFileExtensionValid(f)) {
+                        long id = MusicLibrary.getInstance().getIdFromFilePath(f.getAbsolutePath());
+                        if (id != -1L) {
+                            playerService.addToQ(id, positionToAdd);
+                            addedAny = true;
+                        }
+                    }
                 }
             }
-            Snackbar.make(viewParent, toastString + clickedFile.getName(), Snackbar.LENGTH_SHORT).show();
+            if (addedAny) {
+                Snackbar.make(viewParent, toastString + clickedFile.getName(), Snackbar.LENGTH_SHORT).show();
+            } else {
+                Snackbar.make(viewParent, context.getString(R.string.error_adding_song_to_q), Snackbar.LENGTH_SHORT).show();
+            }
         }
 
         //to update the to be next field in notification
