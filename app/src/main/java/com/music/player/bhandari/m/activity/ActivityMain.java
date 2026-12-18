@@ -310,6 +310,10 @@ public class ActivityMain extends AppCompatActivity
 
         }
         setSupportActionBar(toolbar);
+        if (getSupportActionBar() != null) {
+            // Clear Calligraphy3's temporary " " subtitle placeholder cached by ToolbarWidgetWrapper so it isn't restored when exiting search.
+            getSupportActionBar().setSubtitle(null);
+        }
 
         mReceiverForMiniPLayerUpdate = new BroadcastReceiver() {
             @Override
