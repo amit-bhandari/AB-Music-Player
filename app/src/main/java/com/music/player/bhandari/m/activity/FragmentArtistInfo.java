@@ -96,6 +96,8 @@ public class FragmentArtistInfo extends Fragment implements ArtistInfo.Callback 
     //@BindView(R.id.ad_close)  TextView adCloseText;
 
     private PlayerService playerService;
+    private int activeRequestId = 0;
+    private String inFlightArtist = null;
 
     @Override
     public void setUserVisibleHint(boolean isVisibleToUser) {
@@ -168,8 +170,6 @@ public class FragmentArtistInfo extends Fragment implements ArtistInfo.Callback 
                         }
                     }
 
-                    downloadArtInfo();
-
                 } else {
                     Toast.makeText(getContext(), getString(R.string.change_tags_to_update), Toast.LENGTH_SHORT).show();
                 }
@@ -181,13 +181,6 @@ public class FragmentArtistInfo extends Fragment implements ArtistInfo.Callback 
             @Override
             public void onSingleClick(View v) {
                 if (retryText.getVisibility() == View.VISIBLE) {
-                    retryText.setVisibility(View.GONE);
-                    artBioText.setVisibility(View.VISIBLE);
-                    artistEdit.setVisibility(View.GONE);
-                    updateTagsText.setVisibility(View.GONE);
-                    buttonUpdateMetadata.setVisibility(View.GONE);
-                    buttonUpdateMetadata.setClickable(false);
-                    lyricLoadAnimation.setVisibility(View.GONE);
                     downloadArtInfo();
                 }
             }
@@ -195,8 +188,8 @@ public class FragmentArtistInfo extends Fragment implements ArtistInfo.Callback 
             @Override
             public void onDoubleClick(View v) {
 
-                //if no connection text, do not hide artist content
-                if (retryText.getText().toString().equals(getString(R.string.no_connection))) {
+                //if retry/error text is visible, do not toggle artist content
+                if (retryText.getVisibility() == View.VISIBLE) {
                     return;
                 }
 
@@ -213,40 +206,97 @@ public class FragmentArtistInfo extends Fragment implements ArtistInfo.Callback 
             @Override
             public void onReceive(Context context, Intent intent) {
                 //already displayed, skip
-                updateArtistInfoIfNeeded();
+                updateArtistInfoIfNeeded(false);
             }
         };
 
         return layout;
     }
 
+    private void showNoMusicState() {
+        activeRequestId++;
+        inFlightArtist = null;
+        mArtistInfo = null;
+        artBioText.setVisibility(View.GONE);
+        retryText.setText(getString(R.string.no_music_found));
+        retryText.setVisibility(View.VISIBLE);
+        artistEdit.setVisibility(View.GONE);
+        updateTagsText.setVisibility(View.GONE);
+        buttonUpdateMetadata.setVisibility(View.GONE);
+        buttonUpdateMetadata.setClickable(false);
+        lyricLoadAnimation.hide();
+        lyricLoadAnimation.setVisibility(View.GONE);
+    }
+
     private void downloadArtInfo() {
+        if (playerService == null) {
+            return;
+        }
         TrackItem item = playerService.getCurrentTrack();
-        if (item == null || item.getArtist() == null) {
+        if (item == null) {
+            showNoMusicState();
+            return;
+        }
+        if (item.getArtist() == null || item.getArtist().trim().isEmpty()) {
+            activeRequestId++;
+            inFlightArtist = null;
+            mArtistInfo = null;
+            artBioText.setVisibility(View.GONE);
+            retryText.setText(getString(R.string.artist_info_no_result));
+            retryText.setVisibility(View.VISIBLE);
+            artistEdit.setVisibility(View.VISIBLE);
+            updateTagsText.setVisibility(View.VISIBLE);
+            buttonUpdateMetadata.setVisibility(View.VISIBLE);
+            buttonUpdateMetadata.setClickable(true);
+            artistEdit.setText("");
+            lyricLoadAnimation.hide();
+            lyricLoadAnimation.setVisibility(View.GONE);
             return;
         }
 
-        artBioText.setText(getString(R.string.artist_info_loading));
+        final int requestId = ++activeRequestId;
+        inFlightArtist = null;
 
-        //set loading animation
-        lyricLoadAnimation.setVisibility(View.VISIBLE);
-        lyricLoadAnimation.show();
+        artBioText.setVisibility(View.VISIBLE);
+        artBioText.setText(getString(R.string.artist_info_loading));
+        retryText.setVisibility(View.GONE);
+        artistEdit.setVisibility(View.GONE);
+        updateTagsText.setVisibility(View.GONE);
+        buttonUpdateMetadata.setVisibility(View.GONE);
+        buttonUpdateMetadata.setClickable(false);
 
         //see in offlinne db first
-        mArtistInfo = OfflineStorageArtistBio.getArtistBioFromTrackItem(item);
+        ArtistInfo cachedArtistInfo = OfflineStorageArtistBio.getArtistBioFromTrackItem(item);
         //second check is added to make sure internet call will happen
         //when user manually changes artist tag
-        if (mArtistInfo != null && item.getArtist().trim().equals(mArtistInfo.getOriginalArtist().trim())) {
-            onArtInfoDownloaded(mArtistInfo);
+        if (cachedArtistInfo != null
+                && cachedArtistInfo.getFlag() == ArtistInfo.POSITIVE
+                && cachedArtistInfo.getOriginalArtist() != null
+                && item.getArtist().trim().equals(cachedArtistInfo.getOriginalArtist().trim())) {
+            onArtInfoDownloaded(cachedArtistInfo);
             return;
         }
+        mArtistInfo = null;
 
         if (UtilityFun.isConnectedToInternet()) {
+            //set loading animation
+            lyricLoadAnimation.setVisibility(View.VISIBLE);
+            lyricLoadAnimation.show();
 
             String artist = item.getArtist();
+            inFlightArtist = artist;
             artist = UtilityFun.filterArtistString(artist);
 
-            new DownloadArtInfoThread(this, artist, item).start();
+            new DownloadArtInfoThread(new ArtistInfo.Callback() {
+                @Override
+                public void onArtInfoDownloaded(ArtistInfo artistInfo) {
+                    if (requestId != activeRequestId) {
+                        return;
+                    }
+                    inFlightArtist = null;
+                    FragmentArtistInfo.this.onArtInfoDownloaded(artistInfo);
+                }
+            }, artist, item).start();
         } else {
             artBioText.setVisibility(View.GONE);
             retryText.setText(getString(R.string.no_connection));
@@ -267,7 +317,8 @@ public class FragmentArtistInfo extends Fragment implements ArtistInfo.Callback 
     public void onResume() {
         super.onResume();
         if (MyApp.getService() != null) {
-            updateArtistInfoIfNeeded();
+            playerService = MyApp.getService();
+            updateArtistInfoIfNeeded(true);
             LocalBroadcastManager.getInstance(getContext()).registerReceiver(mArtistUpdateReceiver
                     , new IntentFilter(Constants.ACTION.UPDATE_LYRIC_AND_INFO));
         } else {
@@ -275,19 +326,27 @@ public class FragmentArtistInfo extends Fragment implements ArtistInfo.Callback 
         }
     }
 
-    private void updateArtistInfoIfNeeded() {
-        TrackItem item = playerService.getCurrentTrack();
-        if (item == null) {
-            artBioText.setVisibility(View.GONE);
-            retryText.setText(getString(R.string.no_music_found));
-            //retryText.setVisibility(View.GONE);
-            retryText.setVisibility(View.VISIBLE);
-            lyricLoadAnimation.hide();
+    private void updateArtistInfoIfNeeded(boolean retryIfFailed) {
+        if (playerService == null) {
             return;
         }
-        if (mArtistInfo != null && mArtistInfo.getOriginalArtist()
-                .equals(item.getArtist())) {
+        TrackItem item = playerService.getCurrentTrack();
+        if (item == null) {
+            showNoMusicState();
             return;
+        }
+        if (inFlightArtist != null
+                && item.getArtist() != null
+                && inFlightArtist.trim().equals(item.getArtist().trim())) {
+            return;
+        }
+        if (mArtistInfo != null
+                && mArtistInfo.getOriginalArtist() != null
+                && item.getArtist() != null
+                && mArtistInfo.getOriginalArtist().trim().equals(item.getArtist().trim())) {
+            if (!retryIfFailed || mArtistInfo.getFlag() == ArtistInfo.POSITIVE) {
+                return;
+            }
         }
 
         //set loading  text and animation
@@ -297,50 +356,49 @@ public class FragmentArtistInfo extends Fragment implements ArtistInfo.Callback 
     }
 
     @Override
-    public void onArtInfoDownloaded(ArtistInfo artistInfo) {
-
-        mArtistInfo = artistInfo;
-        if (artistInfo == null || getActivity() == null || !isAdded()) {
+    public void onArtInfoDownloaded(final ArtistInfo artistInfo) {
+        if (artistInfo == null || getActivity() == null || !isAdded() || playerService == null) {
             return;
         }
         TrackItem item = playerService.getCurrentTrack();
         //if song is already changed , return
-        if (item != null && !item.getArtist().trim().equals(artistInfo.getOriginalArtist().trim())) {
+        if (item == null || item.getArtist() == null || artistInfo.getOriginalArtist() == null
+                || !item.getArtist().trim().equals(artistInfo.getOriginalArtist().trim())) {
             //artBioText.setText(getString(R.string.artist_info_loading));
             return;
         }
+        mArtistInfo = artistInfo;
+
         //hide loading animation
         lyricLoadAnimation.hide();
         lyricLoadAnimation.setVisibility(View.GONE);
 
-        if (artistInfo.getArtistContent() == null) {
+        String content = artistInfo.getArtistContent();
+        if (artistInfo.getFlag() != ArtistInfo.POSITIVE || content == null || content.trim().isEmpty()) {
             retryText.setText(getString(R.string.artist_info_no_result));
             retryText.setVisibility(View.VISIBLE);
             artBioText.setVisibility(View.GONE);
-            TrackItem tempItem = playerService.getCurrentTrack();
-            if (tempItem != null) {
-                artistEdit.setVisibility(View.VISIBLE);
-                updateTagsText.setVisibility(View.VISIBLE);
-                buttonUpdateMetadata.setVisibility(View.VISIBLE);
-                buttonUpdateMetadata.setClickable(true);
-                artistEdit.setText(tempItem.getArtist());
-            }
+            artistEdit.setVisibility(View.VISIBLE);
+            updateTagsText.setVisibility(View.VISIBLE);
+            buttonUpdateMetadata.setVisibility(View.VISIBLE);
+            buttonUpdateMetadata.setClickable(true);
+            artistEdit.setText(item.getArtist());
             return;
         }
 
-        if (layout != null && getActivity() != null && artistInfo.getArtistContent() != null) {
+        if (layout != null && getActivity() != null) {
             Log.d("onArtInfoDownloaded", "onArtInfoDownloaded: " + artistInfo.getCorrectedArtist());
-            String content = artistInfo.getArtistContent();
             int index = content.indexOf("Read more");
             SpannableString ss = new SpannableString(content);
+            final String artistUrl = artistInfo.getArtistUrl();
             ClickableSpan clickableSpan = new ClickableSpan() {
                 @Override
                 public void onClick(View textView) {
-                    if (mArtistInfo.getArtistUrl() == null) {
+                    if (artistUrl == null || artistUrl.isEmpty()) {
                         Toast.makeText(getContext(), getString(R.string.error_invalid_url), Toast.LENGTH_SHORT).show();
                     } else {
                         try {
-                            Intent browserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(mArtistInfo.getArtistUrl()));
+                            Intent browserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(artistUrl));
                             startActivity(browserIntent);
                         } catch (ActivityNotFoundException e) {
                             Toast.makeText(getContext(), "No supporting application found for opening the link.", Toast.LENGTH_SHORT).show();
@@ -359,40 +417,28 @@ public class FragmentArtistInfo extends Fragment implements ArtistInfo.Callback 
                 ss.setSpan(clickableSpan, index, index + 9, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
 
+            artBioText.setVisibility(View.VISIBLE);
+            retryText.setVisibility(View.GONE);
 
-            if (!content.equals("")) {
-                artBioText.setVisibility(View.VISIBLE);
-                retryText.setVisibility(View.GONE);
+            artBioText.setText(ss);
+            artBioText.setMovementMethod(LinkMovementMethod.getInstance());
 
-                artBioText.setText(ss);
-                artBioText.setMovementMethod(LinkMovementMethod.getInstance());
-
-                artistEdit.setVisibility(View.GONE);
-                updateTagsText.setVisibility(View.GONE);
-                buttonUpdateMetadata.setVisibility(View.GONE);
-                buttonUpdateMetadata.setClickable(false);
-                artistEdit.setText("");
-
-            } else {
-                artBioText.setVisibility(View.GONE);
-                retryText.setText(getString(R.string.artist_info_no_result));
-                retryText.setVisibility(View.VISIBLE);
-                TrackItem tempItem = playerService.getCurrentTrack();
-                if (tempItem != null) {
-                    artistEdit.setVisibility(View.VISIBLE);
-                    updateTagsText.setVisibility(View.VISIBLE);
-                    buttonUpdateMetadata.setVisibility(View.VISIBLE);
-                    buttonUpdateMetadata.setClickable(true);
-                    artistEdit.setText(tempItem.getArtist());
-                }
-            }
+            artistEdit.setVisibility(View.GONE);
+            updateTagsText.setVisibility(View.GONE);
+            buttonUpdateMetadata.setVisibility(View.GONE);
+            buttonUpdateMetadata.setClickable(false);
+            artistEdit.setText("");
 
             //check current now playing background setting
             ///get current setting
             // 0 - System default   1 - artist image  2 - custom
             int currentNowPlayingBackPref = MyApp.getPref().getInt(getString(R.string.pref_now_playing_back), 1);
 
-            if (currentNowPlayingBackPref == 1 && !artistInfo.getCorrectedArtist().equals("[unknown]")) {
+            String correctedArtist = artistInfo.getCorrectedArtist();
+            String imageUrl = artistInfo.getImageUrl();
+            if (currentNowPlayingBackPref == 1
+                    && correctedArtist != null && !correctedArtist.isEmpty() && !correctedArtist.equals("[unknown]")
+                    && imageUrl != null && !imageUrl.isEmpty()) {
                 if (!((ActivityNowPlaying) getActivity()).isArtistLoadedInBack()) {
                     new SetBlurryImagetask().execute(artistInfo);
                 }

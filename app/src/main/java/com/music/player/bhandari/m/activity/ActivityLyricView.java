@@ -732,11 +732,13 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
 
     @Override
     public void onArtInfoDownloaded(ArtistInfo artistInfo) {
-        this.artistInfo = artistInfo;
-        if (artistInfo.getArtistContent().equals("")) {
+        if (artistInfo == null || artistInfo.getFlag() != ArtistInfo.POSITIVE
+                || artistInfo.getArtistContent() == null || artistInfo.getArtistContent().trim().isEmpty()) {
+            this.artistInfo = null;
             artInfoTextView.setText(R.string.artist_info_no_result);
             return;
         }
+        this.artistInfo = artistInfo;
         OfflineStorageArtistBio.putArtistInfoToCache(artistInfo);
         new ActivityLyricView.SetBlurryImagetask().execute(artistInfo);
     }

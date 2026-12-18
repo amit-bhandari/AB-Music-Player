@@ -53,19 +53,19 @@ public class DownloadArtInfoThread extends Thread {
 
 
     public DownloadArtInfoThread(ArtistInfo.Callback callback, final String artist, TrackItem item) {
-        super(DownloadArtInfoThread.getRunnable(callback, artist.trim(), item));
+        super(DownloadArtInfoThread.getRunnable(callback, artist != null ? artist.trim() : "", item));
     }
 
     private static Runnable getRunnable(final ArtistInfo.Callback callback, final String artist, final TrackItem item) {
+        final String originalArtist = (item != null && item.getArtist() != null) ? item.getArtist() : artist;
         return new Runnable() {
             @Override
             public void run() {
-                final ArtistInfo artistInfo = new ArtistInfo(artist);
+                final ArtistInfo artistInfo = new ArtistInfo(originalArtist);
 
-                String url = String.format(API_ROOT_URL + FORMAT_STRING, artist, Keys.LASTFM);
                 JsonObject response = null;
                 try {
-
+                    String url = String.format(API_ROOT_URL + FORMAT_STRING, artist, Keys.LASTFM);
                     URL queryURL = new URL(url);
                     Connection connection = Jsoup.connect(queryURL.toExternalForm())
                             .header("Authorization", "Bearer " + Keys.LASTFM)
@@ -86,16 +86,13 @@ public class DownloadArtInfoThread extends Thread {
                         artistInfo.setArtistContent(content);
                         artistInfo.setArtistUrl(artistUrl);
 
-                        if (item != null) {
-                            artistInfo.setOriginalArtist(item.getArtist());
-                        }
                         artistInfo.setCorrectedArtist(response.getAsJsonObject("artist").get("name").getAsString());
-                        if (!content.equals("")) {
+                        if (content != null && !content.trim().isEmpty()) {
                             artistInfo.setFlag(ArtistInfo.POSITIVE);
                         }
                     }
                 } catch (IOException e) {
-                    artistInfo.setArtistContent("Request timed out, check your connection and try again later!");
+                    Log.v(Constants.TAG, e.toString());
                 } catch (Exception e) {
                     Log.v(Constants.TAG, e.toString());
                 }
@@ -179,7 +176,7 @@ public class DownloadArtInfoThread extends Thread {
                 @Override
                 public void handleMessage(Message msg) {
                     ArtistInfo result = (ArtistInfo) msg.getData().getSerializable("artist_info");
-                    if (result != null)
+                    if (result != null && callback != null)
                         callback.onArtInfoDownloaded(result);
                 }
             };

@@ -75,9 +75,10 @@ public class BulkArtInfoGrabber extends Thread {
                             @Override
                             public void onArtInfoDownloaded(ArtistInfo artistInfo) {
                                 artistInfoThreadRunning = false;
-                                MusicLibrary.getInstance().putEntryInArtistUrl(artistInfo.getOriginalArtist(), artistInfo.getArtistUrl());
                                 if (artistInfo.getFlag() == ArtistInfo.POSITIVE) {
-                                    MusicLibrary.getInstance().putEntryInArtistUrl(artistInfo.getOriginalArtist(), artistInfo.getImageUrl());
+                                    if (artistInfo.getImageUrl() != null && !artistInfo.getImageUrl().isEmpty()) {
+                                        MusicLibrary.getInstance().putEntryInArtistUrl(artistInfo.getOriginalArtist(), artistInfo.getImageUrl());
+                                    }
                                     Log.d("BulkArtInfoGrabber", "onTrackInfoReady: found " + artistInfo.getCorrectedArtist());
                                 } else {
                                     Log.d("BulkArtInfoGrabber", "onTrackInfoReady: not found" + artistInfo.getOriginalArtist());
