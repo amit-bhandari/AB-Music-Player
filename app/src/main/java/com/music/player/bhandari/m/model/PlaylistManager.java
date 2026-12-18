@@ -523,31 +523,39 @@ public class PlaylistManager {
     }
 
     public void StoreLastPlayingQueueNew(final ArrayList<Long> tracklist) {
+        if (tracklist == null || tracklist.isEmpty()) {
+            return;
+        }
 
         Executors.newSingleThreadExecutor().execute(new Runnable() {
             @Override
             public void run() {
-                SQLiteDatabase db = dbHelperUserMusicData.getWritableDatabase();
-                dbHelperUserMusicData.onCreate(db);
-
-                //clear column first
-                ContentValues c = new ContentValues();
-                c.put(DbHelperUserMusicData.KEY_LAST_PLAYING_QUEUE, 0);
-                db.update(DbHelperUserMusicData.TABLE_NAME, c, null, null);
-
-                int count = 0;
-
                 try {
-                    for (long id : tracklist) {
-                        c = new ContentValues();
-                        c.put(DbHelperUserMusicData.KEY_LAST_PLAYING_QUEUE, 1);
-                        db.update(DbHelperUserMusicData.TABLE_NAME, c, DbHelperUserMusicData.KEY_ID + "= ?", new String[]{id + ""});
-                        count++;
+                    SQLiteDatabase db = dbHelperUserMusicData.getWritableDatabase();
+                    dbHelperUserMusicData.onCreate(db);
+
+                    db.beginTransaction();
+                    try {
+                        //clear column first
+                        ContentValues c = new ContentValues();
+                        c.put(DbHelperUserMusicData.KEY_LAST_PLAYING_QUEUE, 0);
+                        db.update(DbHelperUserMusicData.TABLE_NAME, c, null, null);
+
+                        ContentValues updateValues = new ContentValues();
+                        updateValues.put(DbHelperUserMusicData.KEY_LAST_PLAYING_QUEUE, 1);
+                        for (long id : tracklist) {
+                            db.update(DbHelperUserMusicData.TABLE_NAME, updateValues, DbHelperUserMusicData.KEY_ID + "= ?", new String[]{id + ""});
+                        }
+                        db.setTransactionSuccessful();
+                    } catch (ConcurrentModificationException ignored) {
+                        //other instance of this thread started, ignore this exception
+                        //let other thread save the queue, exit this thread
+                        Log.d("PlaylistManager", "run: Error storing queue : Concurrrent modification");
+                    } catch (Exception ignored) {
+
+                    } finally {
+                        db.endTransaction();
                     }
-                } catch (ConcurrentModificationException ignored) {
-                    //other instance of this thread started, ignore this exception
-                    //let other thread save the queue, exit this thread
-                    Log.d("PlaylistManager", "run: Error storing queue : Concurrrent modification");
                 } catch (Exception ignored) {
 
                 }
@@ -642,7 +650,7 @@ public class PlaylistManager {
         ArrayList<dataItem> tracklist = new ArrayList<>();
         while (c.moveToNext()) {
             for (dataItem d : MusicLibrary.getInstance().getDataItemsForTracks().values()) {
-                if (d.id == c.getInt(0)) {
+                if (d.id == c.getLong(0)) {
                     tracklist.add(d);
                     break;
                 }
@@ -664,7 +672,7 @@ public class PlaylistManager {
 
         while (cursor.moveToNext()) {
             for (dataItem d : MusicLibrary.getInstance().getDataItemsForTracks().values()) {
-                if (d.id == cursor.getInt(0)) {
+                if (d.id == cursor.getLong(0)) {
                     tracklist.add(d);
                     break;
                 }
@@ -735,7 +743,7 @@ public class PlaylistManager {
 
         while (c.moveToNext()) {
             for (dataItem d : MusicLibrary.getInstance().getDataItemsForTracks().values()) {
-                if (d.id == c.getInt(0)) {
+                if (d.id == c.getLong(0)) {
                     tracklist.add(d);
                     break;
                 }
@@ -758,7 +766,7 @@ public class PlaylistManager {
 
         while (cursor.moveToNext()) {
             for (dataItem d : MusicLibrary.getInstance().getDataItemsForTracks().values()) {
-                if (d.id == cursor.getInt(0)) {
+                if (d.id == cursor.getLong(0)) {
                     tracklist.add(d);
                     break;
                 }

@@ -1552,14 +1552,23 @@ public class PlayerService extends Service implements
 
         String id_string = MyApp.getPref().getString(Constants.PREFERENCES.STORED_SONG_ID, "");
         Log.d("PlayerService", "restoreTracklist: restored song id : " + id_string);
-        int id = 0;
+        long id = -1L;
         try {
-            id = Integer.valueOf(id_string);
+            id = Long.parseLong(id_string);
         } catch (Exception ignored) {
         }
 
+        TrackItem restoredTrack = null;
+        if (!trackList.isEmpty() && trackList.contains(id)) {
+            try {
+                restoredTrack = MusicLibrary.getInstance().getTrackItemFromId(id);
+            } catch (Exception e) {
+                Log.e(Constants.TAG, Arrays.toString(e.getStackTrace()), e);
+            }
+        }
+
         //here
-        if (trackList.isEmpty() || !trackList.contains(id)) {
+        if (restoredTrack == null) {
 
             //this should not happen.
             //but if does, handle it by loading default tracklist
@@ -1588,11 +1597,7 @@ public class PlayerService extends Service implements
             }
         } else {
             currentTrackPosition = trackList.indexOf(id);
-            try {
-                currentTrack = MusicLibrary.getInstance().getTrackItemFromId(id);
-            } catch (Exception e) {
-                Log.e(Constants.TAG, Arrays.toString(e.getStackTrace()), e);
-            }
+            currentTrack = restoredTrack;
             Log.d("PlayerService", "restoreTracklist: " + currentTrack.getTitle());
         }
         if (MyApp.getPref().getBoolean(Constants.PREFERENCES.SHUFFLE, false)) {
@@ -1618,7 +1623,9 @@ public class PlayerService extends Service implements
             e.printStackTrace();
         } catch (Exception ignored) {
         }
-        Log.d("PlayerService", "restoreTracklist: restored track item : " + currentTrack.getId());
+        if (currentTrack != null) {
+            Log.d("PlayerService", "restoreTracklist: restored track item : " + currentTrack.getId());
+        }
     }
 
     @Override

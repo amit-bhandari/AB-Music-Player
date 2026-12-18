@@ -21,7 +21,7 @@ import androidx.annotation.NonNull;
 public class dataItem {
 
 
-    public dataItem(int id, String title, long artist_id, String artist_name, long album_id, String albumName
+    public dataItem(long id, String title, long artist_id, String artist_name, long album_id, String albumName
             , String year, String file_path, String duration, int trackNumber) {
         if (title != null) {
             this.title = title;
