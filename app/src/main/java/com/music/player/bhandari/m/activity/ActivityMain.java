@@ -37,6 +37,7 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.RatingBar;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -206,6 +207,7 @@ public class ActivityMain extends AppCompatActivity
 
     @Override
     protected void onNewIntent(Intent intent) {
+        setIntent(intent);
         //go to tracks tab when clicked on add button in playlist section
         int i = intent.getIntExtra("move_to_tab", -1);
 
@@ -262,7 +264,7 @@ public class ActivityMain extends AppCompatActivity
         //if player service not running, kill the app
         playerService = MyApp.getService();
         if (playerService == null) {
-            UtilityFun.restartApp();
+            restartAppPreservingLaunchExtras();
             finish();
             return;
         }
@@ -1214,8 +1216,7 @@ public class ActivityMain extends AppCompatActivity
         } else if (id == R.id.nav_website) {
             openUrl(Uri.parse(WEBSITE));
         } else if (id == R.id.nav_explore_lyrics) {
-            startActivity(new Intent(this, ActivityExploreLyrics.class));
-            overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left);
+            searchLyricDialog();
         } else if (id == R.id.nav_lyric_card) {
             lyricCardDialog();
         } else if (id == 192) {
@@ -1230,6 +1231,91 @@ public class ActivityMain extends AppCompatActivity
         DrawerLayout drawer = findViewById(R.id.drawer_layout);
         drawer.closeDrawer(GravityCompat.START);
         return true;
+    }
+
+    private void searchLyricDialog() {
+        View layout = LayoutInflater.from(this).inflate(R.layout.lyric_search_dialog, null);
+        final EditText trackTitle = layout.findViewById(R.id.track_title_edit);
+        final EditText artist = layout.findViewById(R.id.artist_edit);
+        final ProgressBar progressBar = layout.findViewById(R.id.progressBar);
+        final boolean[] submitted = {false};
+        final Runnable[] launchRunnable = {null};
+
+        final Runnable focusRunnable = () -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            long now = SystemClock.uptimeMillis();
+            MotionEvent downEvent = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 0, 0, 0);
+            MotionEvent upEvent = MotionEvent.obtain(now, now, MotionEvent.ACTION_UP, 0, 0, 0);
+            try {
+                trackTitle.dispatchTouchEvent(downEvent);
+                trackTitle.dispatchTouchEvent(upEvent);
+            } finally {
+                downEvent.recycle();
+                upEvent.recycle();
+            }
+        };
+
+        Runnable cancelPendingCallbacks = () -> {
+            mHandler.removeCallbacks(focusRunnable);
+            if (launchRunnable[0] != null) {
+                mHandler.removeCallbacks(launchRunnable[0]);
+            }
+        };
+
+        MaterialDialog dialog = new MyDialogBuilder(this)
+                .title(R.string.title_search_lyrics)
+                .customView(layout, true)
+                .positiveText(R.string.pos_search_lyric)
+                .negativeText(R.string.cancel)
+                .autoDismiss(false)
+                .onPositive((d, which) -> {
+                    if (submitted[0]) {
+                        return;
+                    }
+                    String titleText = trackTitle.getText().toString().trim();
+                    if (titleText.isEmpty()) {
+                        trackTitle.setError(getString(R.string.error_empty_title_lyric_search));
+                        return;
+                    }
+                    String artistName = artist.getText().toString().trim();
+                    if (artistName.isEmpty()) {
+                        artistName = getString(R.string.unknown_artist);
+                    }
+                    submitted[0] = true;
+                    d.getActionButton(DialogAction.POSITIVE).setEnabled(false);
+                    progressBar.setVisibility(View.VISIBLE);
+                    final String finalTitleText = titleText;
+                    final String finalArtistName = artistName;
+                    launchRunnable[0] = () -> {
+                        if (isFinishing() || isDestroyed() || !d.isShowing()) {
+                            return;
+                        }
+                        Intent intent = new Intent(ActivityMain.this, ActivityLyricView.class);
+                        intent.putExtra("track_title", finalTitleText);
+                        intent.putExtra("artist", finalArtistName);
+                        startActivity(intent);
+                        d.dismiss();
+                        try {
+                            Bundle bundle = new Bundle();
+                            bundle.putString(FirebaseAnalytics.Param.CONTENT_TYPE, "search_lyric_manually");
+                            UtilityFun.logEvent(bundle);
+                        } catch (Exception ignored) {
+                        }
+                    };
+                    mHandler.postDelayed(launchRunnable[0], 1000);
+                })
+                .onNegative((d, which) -> {
+                    cancelPendingCallbacks.run();
+                    d.dismiss();
+                })
+                .cancelListener(d -> cancelPendingCallbacks.run())
+                .dismissListener(d -> cancelPendingCallbacks.run())
+                .build();
+
+        dialog.show();
+        mHandler.postDelayed(focusRunnable, 200);
     }
 
     private void showRingtoneCutterDialog() {
@@ -1260,11 +1346,8 @@ public class ActivityMain extends AppCompatActivity
                 .onPositive(new MaterialDialog.SingleButtonCallback() {
                     @Override
                     public void onClick(@NonNull MaterialDialog dialog, @NonNull DialogAction which) {
-                        Intent searchLyricIntent = new Intent(MyApp.getContext(), ActivityExploreLyrics.class);
-                        searchLyricIntent.setAction(Constants.ACTION.MAIN_ACTION);
-                        searchLyricIntent.putExtra("search_on_launch", true);
-                        searchLyricIntent.putExtra("from_notif", false);
-                        startActivity(searchLyricIntent);
+                        dialog.dismiss();
+                        searchLyricDialog();
                     }
                 })
                 .onNegative(new MaterialDialog.SingleButtonCallback() {
@@ -1620,12 +1703,28 @@ public class ActivityMain extends AppCompatActivity
         //stopUpdateTask();
     }
 
+    private void restartAppPreservingLaunchExtras() {
+        Intent restartIntent = new Intent(MyApp.getContext(), ActivityPermissionSeek.class);
+        restartIntent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        restartIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Intent launchIntent = getIntent();
+        if (launchIntent != null) {
+            if (launchIntent.getBooleanExtra("search_lyric_on_launch", false)) {
+                restartIntent.putExtra("search_lyric_on_launch", true);
+            }
+            if (launchIntent.getBooleanExtra("from_notif", false)) {
+                restartIntent.putExtra("from_notif", true);
+            }
+        }
+        MyApp.getContext().startActivity(restartIntent);
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
 
         if (MyApp.getService() == null) {
-            UtilityFun.restartApp();
+            restartAppPreservingLaunchExtras();
             finish();
             return;
         } else {
@@ -1638,6 +1737,23 @@ public class ActivityMain extends AppCompatActivity
                 , new IntentFilter(Constants.ACTION.COMPLETE_UI_UPDATE));
         LocalBroadcastManager.getInstance(getApplicationContext()).registerReceiver(mReceiverForLibraryRefresh
                 , new IntentFilter(Constants.ACTION.REFRESH_LIB));
+
+        Intent intent = getIntent();
+        if (intent != null) {
+            if (intent.getBooleanExtra("search_lyric_on_launch", false)) {
+                intent.removeExtra("search_lyric_on_launch");
+                searchLyricDialog();
+            }
+            if (intent.getBooleanExtra("from_notif", false)) {
+                intent.removeExtra("from_notif");
+                try {
+                    Bundle bundle = new Bundle();
+                    bundle.putString(FirebaseAnalytics.Param.CONTENT_TYPE, "notification_clicked");
+                    UtilityFun.logEvent(bundle);
+                } catch (Exception ignored) {
+                }
+            }
+        }
         //seekBar.setProgress(UtilityFun.getProgressPercentage(playerService.getCurrentTrackProgress(), playerService.getCurrentTrackDuration()));
         //startUpdateTask();
     }

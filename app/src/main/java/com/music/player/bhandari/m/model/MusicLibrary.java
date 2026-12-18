@@ -704,10 +704,6 @@ public class MusicLibrary {
         artistUrls.putAll(OfflineStorageArtistBio.getArtistImageUrls());
     }
 
-    public synchronized void putEntryInArtistUrl(String artist, String link) {
-        artistUrls.put(artist, link);
-    }
-
     public @NonNull HashMap<String, String> getArtistUrls() {
         return artistUrls;
     }

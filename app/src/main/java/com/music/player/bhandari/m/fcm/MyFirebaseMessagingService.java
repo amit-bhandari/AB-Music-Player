@@ -27,8 +27,8 @@ import com.google.firebase.messaging.RemoteMessage;
 import com.music.player.bhandari.m.MyApp;
 import com.music.player.bhandari.m.R;
 import com.music.player.bhandari.m.UIElementHelper.ColorHelper;
-import com.music.player.bhandari.m.activity.ActivityExploreLyrics;
 import com.music.player.bhandari.m.activity.ActivityLyricView;
+import com.music.player.bhandari.m.activity.ActivityMain;
 import com.music.player.bhandari.m.model.Constants;
 import com.music.player.bhandari.m.utils.AppLaunchCountManager;
 import com.music.player.bhandari.m.utils.UtilityFun;
@@ -75,12 +75,17 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
             return;
         }
 
-        //do not show notification to users with ads removed
-        if (map.get("type").equals("discount") && UtilityFun.isAdsRemoved()) {
+        String type = map.get("type");
+        if (type == null || "trending_tracks".equals(type)) {
             return;
         }
 
-        if (map.get("type").equals("review") && (!AppLaunchCountManager.isEligibleForRatingAsk()
+        //do not show notification to users with ads removed
+        if ("discount".equals(type) && UtilityFun.isAdsRemoved()) {
+            return;
+        }
+
+        if ("review".equals(type) && (!AppLaunchCountManager.isEligibleForRatingAsk()
                 || MyApp.getPref().getBoolean(getString(R.string.pref_already_rated), false))) {
             return;
         }
@@ -134,6 +139,11 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
             super.onPostExecute(result);
 
             try {
+                String type = map.get("type");
+                if (type == null) {
+                    return;
+                }
+
                 String contentTitle = map.get("title");
                 String contentText = map.get("body");
                 String subText = map.get("subtitle");
@@ -160,13 +170,9 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
                 }
 
                 //build notification builder object
-                switch (map.get("type")) {
+                switch (type) {
                     case "discount":
                         discountNotif();
-                        break;
-
-                    case "trending_tracks":
-                        trending_tracksNotif();
                         break;
 
                     case "check_out_lyric":
@@ -185,6 +191,8 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
                         reviewNotif(map);
                         break;
 
+                    default:
+                        return;
                 }
 
                 Notification notification = builder.build();
@@ -210,22 +218,6 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
 
         //helper methods to build specific notifications
         private void discountNotif() {
-
-        }
-
-        private void trending_tracksNotif() {
-
-            int requestCode = new Random().nextInt();
-
-            Intent notificationIntent = new Intent(MyApp.getContext(), ActivityExploreLyrics.class);
-            notificationIntent.setAction(Constants.ACTION.MAIN_ACTION);
-            notificationIntent.putExtra("fresh_load", true);
-            notificationIntent.putExtra("from_notif", true);
-            notificationIntent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            PendingIntent contentIntent = PendingIntent.getActivity(MyApp.getContext(), requestCode,
-                    notificationIntent, PendingIntent.FLAG_MUTABLE);
-
-            builder.setContentIntent(contentIntent);
 
         }
 
@@ -264,9 +256,9 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
 
             int requestCode = new Random().nextInt();
 
-            Intent notificationIntent = new Intent(MyApp.getContext(), ActivityExploreLyrics.class);
+            Intent notificationIntent = new Intent(MyApp.getContext(), ActivityMain.class);
             notificationIntent.setAction(Constants.ACTION.MAIN_ACTION);
-            notificationIntent.putExtra("search_on_launch", true);
+            notificationIntent.putExtra("search_lyric_on_launch", true);
             notificationIntent.putExtra("from_notif", true);
             notificationIntent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             PendingIntent contentIntent = PendingIntent.getActivity(MyApp.getContext(), requestCode,
