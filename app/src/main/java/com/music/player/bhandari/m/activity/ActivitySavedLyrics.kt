@@ -73,6 +73,8 @@ class ActivitySavedLyrics : AppCompatActivity() {
             //getSupportActionBar().setBackgroundDrawable(ColorHelper.GetGradientDrawableToolbar());
             supportActionBar!!.setDisplayHomeAsUpEnabled(true)
             supportActionBar!!.setDisplayShowHomeEnabled(true)
+            // Clear Calligraphy3's temporary " " subtitle placeholder cached by ToolbarWidgetWrapper so it isn't restored when exiting search.
+            supportActionBar!!.subtitle = null
         }
 
         binding.recyclerViewSavedLyrics.adapter = adapter
