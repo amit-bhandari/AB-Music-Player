@@ -36,7 +36,7 @@ Can i jump to the artist or album of the track that is currently playing?
 
 Where is the artwork and lyrics being downloaded from?
 
-*By default, AB Musicplayer tries to download the lyrics and artwork from last.fm
+*By default, AB Musicplayer fetches artist images from Spotify and downloads lyrics from supported online lyric providers.
 
 
 Can i edit the tags or the track info of my favorite songs?

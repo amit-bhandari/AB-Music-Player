@@ -73,12 +73,23 @@ public class ActivityPermissionSeek extends AppCompatActivity {
             keepSplashOnScreen = false;
             Log.v(Constants.TAG, "LAUNCH MAIN ACTIVITY");
 
+            Intent nextIntent;
             if (!MyApp.getPref().getBoolean(getString(R.string.pref_never_ask_notitication_permission), false) && !NotificationListenerService.isListeningAuthorized(ActivityPermissionSeek.this)) {
-                startActivity(new Intent(ActivityPermissionSeek.this, ActivityRequestNotificationAccess.class));
+                nextIntent = new Intent(ActivityPermissionSeek.this, ActivityRequestNotificationAccess.class);
             } else {
                 //startActivity(new Intent(ActivityPermissionSeek.this, ActivityLyricCard.class).putExtra("lyric", "Wow"));
-                startActivity(new Intent(ActivityPermissionSeek.this, ActivityMain.class));
+                nextIntent = new Intent(ActivityPermissionSeek.this, ActivityMain.class);
             }
+            Intent launchIntent = getIntent();
+            if (launchIntent != null) {
+                if (launchIntent.getBooleanExtra("search_lyric_on_launch", false)) {
+                    nextIntent.putExtra("search_lyric_on_launch", true);
+                }
+                if (launchIntent.getBooleanExtra("from_notif", false)) {
+                    nextIntent.putExtra("from_notif", true);
+                }
+            }
+            startActivity(nextIntent);
             finish();
         }
 

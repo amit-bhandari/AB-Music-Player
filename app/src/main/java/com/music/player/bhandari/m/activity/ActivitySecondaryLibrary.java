@@ -51,7 +51,6 @@ import com.music.player.bhandari.m.UIElementHelper.MyDialogBuilder;
 import com.music.player.bhandari.m.UIElementHelper.TypeFaceHelper;
 import com.music.player.bhandari.m.adapter.AlbumLibraryAdapter;
 import com.music.player.bhandari.m.adapter.SecondaryLibraryAdapter;
-import com.music.player.bhandari.m.customViews.ExpandableTextView;
 import com.music.player.bhandari.m.equalizer.EqualizerHelper;
 import com.music.player.bhandari.m.model.Constants;
 import com.music.player.bhandari.m.model.MusicLibrary;
@@ -94,8 +93,6 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
     RecyclerView mRecyclerView;
     @BindView(R.id.albumsInArtistFrag)
     RecyclerView mAlbumsRecyclerView;
-    @BindView(R.id.artistBio)
-    ExpandableTextView artistBio;
 
     private SecondaryLibraryAdapter adapter;
 
@@ -411,10 +408,12 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
     private void setTextAndIconColor() {
         songNameMiniPlayer.setTextColor(ColorHelper.getPrimaryTextColor());
         artistNameMiniPlayer.setTextColor(ColorHelper.getSecondaryTextColor());
-        artistBio.setTextColor(ColorHelper.getPrimaryTextColor());
     }
 
     private void setArtistImage(String url) {
+        if (url == null || url.isEmpty()) {
+            return;
+        }
         Glide
                 .with(getApplicationContext())
                 .load(url)
@@ -730,13 +729,9 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
     public void onArtInfoDownloaded(ArtistInfo artistInfo) {
         if (artistInfo == null || artistInfo.getFlag() != ArtistInfo.POSITIVE) return;
 
-        if (artistInfo.getArtistContent() != null && !artistInfo.getArtistContent().trim().isEmpty()) {
-            artistBio.setVisibility(View.VISIBLE);
-            artistBio.setText(artistInfo.getArtistContent());
-        }
-
-        if (artistInfo.getImageUrl() != null && !artistInfo.getImageUrl().isEmpty()) {
-            setArtistImage(artistInfo.getImageUrl());
+        String url = artistInfo.getImageUrl();
+        if (url != null && !url.isEmpty()) {
+            setArtistImage(url);
         }
     }
 

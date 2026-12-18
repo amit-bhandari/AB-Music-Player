@@ -64,12 +64,6 @@
 -keep class com.squareup.okhttp.** { *; }
 -keep interface com.squareup.okhttp.** { *; }
 -dontwarn com.squareup.okhttp.**
-# OkHttp
--keepattributes Signature
--keepattributes *Annotation*
--keep class okhttp3.** { *; }
--keep interface okhttp3.** { *; }
--dontwarn okhttp3.**
 
 # Okio
 -keep class sun.misc.Unsafe { *; }
@@ -87,8 +81,6 @@
 
 # http://stackoverflow.com/questions/29679177/cardview-shadow-not-appearing-in-lollipop-after-obfuscate-with-proguard/29698051
 -keep class android.support.v7.widget.RoundRectDrawable { *; }
-
--dontwarn retrofit.**
 
 -keep public class com.wang.avi.** {
 public *;
@@ -122,5 +114,4 @@ public *;
 #-keep class com.google.gson.stream.** { *; }
 
 # Application classes that will be serialized/deserialized over Gson
--keep class com.music.player.bhandari.m.trackInfo.models.** { *; }
 -keep class com.music.player.bhandari.m.equalizer.EqualizerSetting { *; }

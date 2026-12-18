@@ -75,10 +75,12 @@ import com.music.player.bhandari.m.model.Constants;
 import com.music.player.bhandari.m.model.MusicLibrary;
 import com.music.player.bhandari.m.model.PlaylistManager;
 import com.music.player.bhandari.m.model.TrackItem;
+import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.ArtistInfo.ArtistInfo;
 import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics.Lyrics;
+import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.offlineStorage.OfflineStorageArtistBio;
 import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.offlineStorage.OfflineStorageLyrics;
+import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.tasks.DownloadArtInfoThread;
 import com.music.player.bhandari.m.service.PlayerService;
-import com.music.player.bhandari.m.trackInfo.TrackInfoActivity;
 import com.music.player.bhandari.m.transition.MorphMiniToNowPlaying;
 import com.music.player.bhandari.m.transition.MorphNowPlayingToMini;
 import com.music.player.bhandari.m.utils.AppLaunchCountManager;
@@ -87,9 +89,19 @@ import com.sothree.slidinguppanel.SlidingUpPanelLayout;
 
 import java.io.File;
 import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import butterknife.BindView;
 import butterknife.ButterKnife;
@@ -152,8 +164,10 @@ public class ActivityNowPlaying extends AppCompatActivity implements
 
     private SharedPreferences pref;
 
-    // is artist thumb loaded in blurry background
-    private boolean isArtistLoadedInBackground = false;
+    private final AtomicInteger artistBackRequestId = new AtomicInteger(0);
+    private final ExecutorService artistBackExecutor = Executors.newSingleThreadExecutor();
+    private final Set<String> inFlightArtistBackgroundKeys = Collections.synchronizedSet(new HashSet<>());
+    private volatile String currentArtistBackKey = "";
     private ActivityNowPlaying.ViewPagerAdapter viewPagerAdapter;
     private AudioManager audioManager;
     private boolean isInvokedFromFileExplorer = false;
@@ -352,12 +366,12 @@ public class ActivityNowPlaying extends AppCompatActivity implements
 
                 selectedPageIndex = position;
                 // display disclaimer if not accepted already
-                if (position == 2 && !MyApp.getPref().getBoolean(getString(R.string.pref_disclaimer_accepted), false)) {
+                if (position == Constants.EXIT_NOW_PLAYING_AT.LYRICS_FRAG && !MyApp.getPref().getBoolean(getString(R.string.pref_disclaimer_accepted), false)) {
                     showDisclaimerDialog();
                 }
 
-                // 2 lyrics fragment
-                if (position == 2 && playerService.getStatus() == PlayerService.PLAYING) {
+                // lyrics fragment
+                if (position == Constants.EXIT_NOW_PLAYING_AT.LYRICS_FRAG && playerService.getStatus() == PlayerService.PLAYING) {
                     acquireWindowPowerLock(true);
                 } else {
                     acquireWindowPowerLock(false);
@@ -369,7 +383,7 @@ public class ActivityNowPlaying extends AppCompatActivity implements
 
             }
         });
-        viewPager.setOffscreenPageLimit(2);
+        viewPager.setOffscreenPageLimit(1);
         setupViewPager(viewPager);
         // set current item to disc
         viewPager.setCurrentItem(Constants.EXIT_NOW_PLAYING_AT.DISC_FRAG, true);
@@ -440,7 +454,7 @@ public class ActivityNowPlaying extends AppCompatActivity implements
                     @Override
                     public void onClick(@NonNull MaterialDialog dialog, @NonNull DialogAction which) {
                         MyApp.getPref().edit().putBoolean(getString(R.string.pref_disclaimer_accepted), true).apply();
-                        ((FragmentLyrics) viewPagerAdapter.getItem(2)).disclaimerAccepted();
+                        ((FragmentLyrics) viewPagerAdapter.getItem(Constants.EXIT_NOW_PLAYING_AT.LYRICS_FRAG)).disclaimerAccepted();
                     }
                 })
                 .build();
@@ -474,9 +488,6 @@ public class ActivityNowPlaying extends AppCompatActivity implements
     private void setupViewPager(ViewPager viewPager) {
 
         viewPagerAdapter = new ActivityNowPlaying.ViewPagerAdapter(getSupportFragmentManager());
-
-        FragmentArtistInfo artistInfo = new FragmentArtistInfo();
-        viewPagerAdapter.addFragment(artistInfo, "Artist Bio");
 
         FragmentAlbumArt fragmentAlbumArt = new FragmentAlbumArt();
         viewPagerAdapter.addFragment(fragmentAlbumArt, "Disc");
@@ -517,6 +528,9 @@ public class ActivityNowPlaying extends AppCompatActivity implements
         Log.v(Constants.TAG, "DESTORY NOW PLAYING");
         // this removes any memory leak caused by handler
         mHandler.removeCallbacksAndMessages(null);
+        artistBackRequestId.incrementAndGet();
+        inFlightArtistBackgroundKeys.clear();
+        artistBackExecutor.shutdownNow();
 
         if (shineButton != null) {
             shineButton.cancelAnimation();
@@ -564,6 +578,7 @@ public class ActivityNowPlaying extends AppCompatActivity implements
                 int currentNowPlayingBackPref = MyApp.getPref().getInt(getString(R.string.pref_now_playing_back), 1);
 
                 Bitmap b = null;// = playerService.getAlbumArt();
+                boolean startedOrKeptArtistLoad = false;
                 try {
                     switch (currentNowPlayingBackPref) {
                         case 0:
@@ -572,11 +587,26 @@ public class ActivityNowPlaying extends AppCompatActivity implements
 
                         case 1:
                             // look in cache for artist image
-                            String CACHE_ART_THUMBS = this.getCacheDir() + "/art_thumbs/";
-                            String actual_file_path = CACHE_ART_THUMBS + playerService.getCurrentTrack().getArtist();
-                            b = BitmapFactory.decodeFile(actual_file_path);
-                            isArtistLoadedInBackground = b != null;
+                            String artistName = item.getArtist();
+                            String artistKey = artistName != null ? artistName.trim() : "";
+                            File cachedFile = new File(new File(this.getCacheDir(), "art_thumbs"),
+                                    artistName != null ? artistName : "");
+                            if (cachedFile.isFile()) {
+                                b = BitmapFactory.decodeFile(cachedFile.getAbsolutePath());
+                                if (b == null) {
+                                    cachedFile.delete();
+                                }
+                            }
                             Log.d(Constants.TAG, "UpdateUI: settingArtistImageBackground");
+                            if (b == null && !artistKey.isEmpty()) {
+                                startedOrKeptArtistLoad = true;
+                                if (!artistKey.equals(currentArtistBackKey)
+                                        || !inFlightArtistBackgroundKeys.contains(artistKey)) {
+                                    int requestId = artistBackRequestId.incrementAndGet();
+                                    currentArtistBackKey = artistKey;
+                                    loadArtistBackgroundAsync(item, artistKey, requestId);
+                                }
+                            }
                             break;
 
                         case 2:
@@ -591,30 +621,12 @@ public class ActivityNowPlaying extends AppCompatActivity implements
                 } catch (Exception e) {
                     e.printStackTrace();
                 }
+                if (!startedOrKeptArtistLoad) {
+                    artistBackRequestId.incrementAndGet();
+                    currentArtistBackKey = "";
+                }
                 if (b != null) {
-                    int width = b.getWidth();
-                    int height = b.getHeight();
-                    int maxWidth = screenWidth;
-                    int maxHeight = screenHeight;
-                    if (width > height) {
-                        // landscape
-                        float ratio = (float) width / maxWidth;
-                        width = maxWidth;
-                        height = (int) (height / ratio);
-                    } else if (height > width) {
-                        // portrait
-                        float ratio = (float) height / maxHeight;
-                        height = maxHeight;
-                        width = (int) (width / ratio);
-                    } else {
-                        // square
-                        if (maxHeight < height) {
-                            height = maxHeight;
-                            width = maxWidth;
-                        }
-                    }
-
-                    b = Bitmap.createScaledBitmap(b, width, height, false);
+                    b = scaleBackgroundBitmap(b);
                     setBlurryBackground(b);
                 } /*
                    * else {
@@ -629,6 +641,186 @@ public class ActivityNowPlaying extends AppCompatActivity implements
         } else {
             UtilityFun.restartApp();
             finish();
+        }
+    }
+
+    private Bitmap scaleBackgroundBitmap(Bitmap b) {
+        int width = b.getWidth();
+        int height = b.getHeight();
+        int maxWidth = screenWidth;
+        int maxHeight = screenHeight;
+        if (width <= 0 || height <= 0 || maxWidth <= 0 || maxHeight <= 0) {
+            return b;
+        }
+        if (width > height) {
+            // landscape
+            float ratio = (float) width / maxWidth;
+            width = maxWidth;
+            height = Math.max(1, (int) (height / ratio));
+        } else if (height > width) {
+            // portrait
+            float ratio = (float) height / maxHeight;
+            height = maxHeight;
+            width = Math.max(1, (int) (width / ratio));
+        } else {
+            // square
+            if (maxHeight < height) {
+                height = maxHeight;
+                width = maxWidth;
+            }
+        }
+        return Bitmap.createScaledBitmap(b, width, height, false);
+    }
+
+    private boolean isArtistBackgroundRequestStillValid(int requestId, String expectedArtist) {
+        if (isFinishing() || isDestroyed() || requestId != artistBackRequestId.get() || playerService == null) {
+            return false;
+        }
+        TrackItem current = playerService.getCurrentTrack();
+        return current != null && current.getArtist() != null
+                && current.getArtist().trim().equals(expectedArtist.trim());
+    }
+
+    private void loadArtistBackgroundAsync(final TrackItem item, final String artistKey, final int requestId) {
+        if (item == null || item.getArtist() == null || artistKey.isEmpty() || artistBackExecutor.isShutdown()) {
+            return;
+        }
+        if (!inFlightArtistBackgroundKeys.add(artistKey)) {
+            return;
+        }
+        final String artistName = item.getArtist();
+        try {
+            artistBackExecutor.execute(() -> {
+                boolean handedOff = false;
+                try {
+                    if (!isArtistBackgroundRequestStillValid(requestId, artistName)) {
+                        return;
+                    }
+                    ArtistInfo cachedInfo = OfflineStorageArtistBio.getArtistBioFromTrackItem(item);
+                    if (cachedInfo != null
+                            && cachedInfo.getOriginalArtist() != null
+                            && artistKey.equals(cachedInfo.getOriginalArtist().trim())
+                            && cachedInfo.getImageUrl() != null
+                            && !cachedInfo.getImageUrl().isEmpty()) {
+                        downloadAndApplyArtistBackground(artistName, cachedInfo.getImageUrl(), requestId);
+                        return;
+                    }
+
+                    if (UtilityFun.isConnectedToInternet()) {
+                        String filteredArtist = UtilityFun.filterArtistString(artistName);
+                        handedOff = true;
+                        new DownloadArtInfoThread(artistInfo -> {
+                            if (!isArtistBackgroundRequestStillValid(requestId, artistName)
+                                    || artistInfo == null
+                                    || artistInfo.getImageUrl() == null
+                                    || artistInfo.getImageUrl().isEmpty()
+                                    || "[unknown]".equals(artistInfo.getCorrectedArtist())
+                                    || artistBackExecutor.isShutdown()) {
+                                inFlightArtistBackgroundKeys.remove(artistKey);
+                                return;
+                            }
+                            try {
+                                artistBackExecutor.execute(() -> {
+                                    try {
+                                        downloadAndApplyArtistBackground(artistName, artistInfo.getImageUrl(), requestId);
+                                    } finally {
+                                        inFlightArtistBackgroundKeys.remove(artistKey);
+                                    }
+                                });
+                            } catch (RejectedExecutionException e) {
+                                inFlightArtistBackgroundKeys.remove(artistKey);
+                            }
+                        }, filteredArtist, item).start();
+                    }
+                } finally {
+                    if (!handedOff) {
+                        inFlightArtistBackgroundKeys.remove(artistKey);
+                    }
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            inFlightArtistBackgroundKeys.remove(artistKey);
+        }
+    }
+
+    private void downloadAndApplyArtistBackground(final String artistName, final String imageUrl, final int requestId) {
+        if (!isArtistBackgroundRequestStillValid(requestId, artistName)) {
+            return;
+        }
+        File cacheDir = new File(getCacheDir(), "art_thumbs");
+        if (!cacheDir.exists() && !cacheDir.mkdirs()) {
+            return;
+        }
+        File targetFile = new File(cacheDir, artistName);
+        if (targetFile.isDirectory()) {
+            return;
+        }
+        File parentDir = targetFile.getParentFile();
+        if (parentDir == null || (!parentDir.exists() && !parentDir.mkdirs())) {
+            return;
+        }
+
+        Bitmap decoded = null;
+        if (targetFile.isFile()) {
+            decoded = BitmapFactory.decodeFile(targetFile.getAbsolutePath());
+            if (decoded == null) {
+                targetFile.delete();
+            }
+        }
+
+        if (decoded == null) {
+            File tempFile = null;
+            HttpURLConnection connection = null;
+            try {
+                tempFile = File.createTempFile("art_", ".tmp", parentDir);
+                connection = (HttpURLConnection) new URL(imageUrl).openConnection();
+                connection.setConnectTimeout(10000);
+                connection.setReadTimeout(10000);
+                connection.setInstanceFollowRedirects(true);
+                if (connection.getResponseCode() == HttpURLConnection.HTTP_OK) {
+                    long totalBytes = 0;
+                    try (InputStream inputStream = connection.getInputStream();
+                         FileOutputStream fos = new FileOutputStream(tempFile)) {
+                        byte[] buffer = new byte[4096];
+                        int bufferLength;
+                        while ((bufferLength = inputStream.read(buffer)) > 0) {
+                            fos.write(buffer, 0, bufferLength);
+                            totalBytes += bufferLength;
+                        }
+                    }
+                    if (totalBytes > 0) {
+                        decoded = BitmapFactory.decodeFile(tempFile.getAbsolutePath());
+                        if (decoded != null) {
+                            if (targetFile.exists()) {
+                                targetFile.delete();
+                            }
+                            if (!tempFile.renameTo(targetFile)) {
+                                tempFile.delete();
+                            } else {
+                                tempFile = null;
+                            }
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                Log.w(Constants.TAG, "Failed to download artist background", e);
+            } finally {
+                if (connection != null) {
+                    connection.disconnect();
+                }
+                if (tempFile != null && tempFile.exists()) {
+                    tempFile.delete();
+                }
+            }
+        }
+
+        if (decoded != null) {
+            final Bitmap scaled = scaleBackgroundBitmap(decoded);
+            mHandler.post(() -> {
+                if (isArtistBackgroundRequestStillValid(requestId, artistName)) {
+                    setBlurryBackground(scaled);
+                }
+            });
         }
     }
 
@@ -834,13 +1026,6 @@ public class ActivityNowPlaying extends AppCompatActivity implements
                 EqualizerHelper.openEqualizer(this, playerService, rootView);
                 break;
 
-            case R.id.action_track_info:
-                if (trackItem != null) {
-                    startActivity(new Intent(this, TrackInfoActivity.class).putExtra("trackItem", trackItem));
-                    overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left);
-                }
-                break;
-
             case android.R.id.home:
                 if (isTaskRoot()) {
                     startActivity(new Intent(this, ActivityMain.class));
@@ -938,7 +1123,7 @@ public class ActivityNowPlaying extends AppCompatActivity implements
             case R.id.action_clear_lyrics_offline:
                 if (trackItem != null) {
                     if (OfflineStorageLyrics.clearLyricsFromDB(trackItem)) {
-                        ((FragmentLyrics) viewPagerAdapter.getItem(2)).clearLyrics();
+                        ((FragmentLyrics) viewPagerAdapter.getItem(Constants.EXIT_NOW_PLAYING_AT.LYRICS_FRAG)).clearLyrics();
                     } else {
                         // Toast.makeText(this, "Unable to delete lyrics!", Toast.LENGTH_SHORT).show();
                         Snackbar.make(rootView, getString(R.string.error_no_lyrics), Snackbar.LENGTH_SHORT).show();
@@ -950,7 +1135,7 @@ public class ActivityNowPlaying extends AppCompatActivity implements
 
             case R.id.action_share_lyrics_offline:
                 if (trackItem != null) {
-                    ((FragmentLyrics) viewPagerAdapter.getItem(2)).shareLyrics();
+                    ((FragmentLyrics) viewPagerAdapter.getItem(Constants.EXIT_NOW_PLAYING_AT.LYRICS_FRAG)).shareLyrics();
                 } else {
                     Snackbar.make(rootView, getString(R.string.error_no_lyrics), Snackbar.LENGTH_SHORT).show();
                 }
@@ -960,7 +1145,7 @@ public class ActivityNowPlaying extends AppCompatActivity implements
             // but this time option is given to select lyrics
             case R.id.action_wrong_lyrics:
                 if (trackItem != null) {
-                    ((FragmentLyrics) viewPagerAdapter.getItem(2)).wrongLyrics();
+                    ((FragmentLyrics) viewPagerAdapter.getItem(Constants.EXIT_NOW_PLAYING_AT.LYRICS_FRAG)).wrongLyrics();
                 } else {
                     Snackbar.make(rootView, getString(R.string.error_no_lyrics), Snackbar.LENGTH_SHORT).show();
                 }
@@ -1022,7 +1207,7 @@ public class ActivityNowPlaying extends AppCompatActivity implements
                         OfflineStorageLyrics.clearLyricsFromDB(item);
                         OfflineStorageLyrics.putLyricsInDB(result, item);
 
-                        ((FragmentLyrics) viewPagerAdapter.getItem(2)).onLyricsDownloaded(result);
+                        ((FragmentLyrics) viewPagerAdapter.getItem(Constants.EXIT_NOW_PLAYING_AT.LYRICS_FRAG)).onLyricsDownloaded(result);
 
                         Snackbar.make(rootView, "Lyrics added", Snackbar.LENGTH_SHORT).show();
                     }
@@ -1161,16 +1346,12 @@ public class ActivityNowPlaying extends AppCompatActivity implements
     private void updateDisc() {
         LocalBroadcastManager.getInstance(getApplicationContext())
                 .sendBroadcast(new Intent(Constants.ACTION.DISC_UPDATE));
-        ((FragmentLyrics) viewPagerAdapter.getItem(2)).runLyricThread();
-        if (viewPager.getCurrentItem() == 2 && playerService.getStatus() == PlayerService.PLAYING) {
+        ((FragmentLyrics) viewPagerAdapter.getItem(Constants.EXIT_NOW_PLAYING_AT.LYRICS_FRAG)).runLyricThread();
+        if (viewPager.getCurrentItem() == Constants.EXIT_NOW_PLAYING_AT.LYRICS_FRAG && playerService.getStatus() == PlayerService.PLAYING) {
             acquireWindowPowerLock(true);
         } else {
             acquireWindowPowerLock(false);
         }
-    }
-
-    public boolean isArtistLoadedInBack() {
-        return isArtistLoadedInBackground;
     }
 
     public void setSleepTimerDialog(final Context context) {
@@ -1368,8 +1549,8 @@ public class ActivityNowPlaying extends AppCompatActivity implements
                     runningTime.setText(UtilityFun.msToString(
                             UtilityFun.progressToTimer(seekBar.getProgress(),
                                     playerService.getCurrentTrackDuration())));
-                    if (selectedPageIndex == 2) {
-                        ((FragmentLyrics) viewPagerAdapter.getItem(2))
+                    if (selectedPageIndex == Constants.EXIT_NOW_PLAYING_AT.LYRICS_FRAG) {
+                        ((FragmentLyrics) viewPagerAdapter.getItem(Constants.EXIT_NOW_PLAYING_AT.LYRICS_FRAG))
                                 .smoothScrollAfterSeekbarTouched(seekBar.getProgress());
                     }
                 }

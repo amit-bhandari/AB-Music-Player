@@ -101,7 +101,6 @@
     <string name="play_list_created">Плейлсит создан</string>
     <string name="play_list_already_exists">Плейлист уже существует</string>
     <string name="playlist_saved">Плейлист сохранен</string>
-    <string name="art_info_not_available">Информация об авторе недоступна на данный момент, попробуйте еще раз позже</string>
     <string name="lyrics_saved">Текст песни сохранен</string>
     <string name="lyrics_removed">Текст песни удален</string>
     <string name="error_unable_to_share">Извините, невозможно поделиться этим файлом</string>
@@ -136,7 +135,6 @@
     <string name="neg_reward_failed">Готово</string>
     <string name="close">закрыть</string>
     <string name="music_lock_primary">Попробуйте кнопку блокировки музыки</string>
-    <string name="artist_info_loading">Загружается биография артиста, ждем…!</string>
     <string name="tag_update">Пожалуйста, удостоверьтесь, что теги заполнены правильно!</string>
     <string name="tap_to_refresh_lyrics">Текст песни не найден. Нажмите для повторения попытки!</string>
     <string name="lyrics_loading">Загружаюю текст песни, ждите…</string>
@@ -147,7 +145,6 @@
     <string name="nav_feature_request">Отправить отзыв</string>
     <string name="nav_social">Мы в соцсетях!</string>
     <string name="action_call_for_help">Позвать на помощь *new*</string>
-    <string name="error_invalid_url">Неверный URL!</string>
     <string name="preview_player_io_error">Ошибка ввода/вывода!</string>
     <string name="preview_player_malform_media">Проблемное медиа</string>
     <string name="preview_player_invalid">Не подходит для воспроизведения!</string>
@@ -183,7 +180,6 @@
     <string name="error_saving_instant_lyrics">Ошибка сохранения текста!</string>
     <string name="instant_lyric_saved">Текст песни сохранен</string>
     <string name="instant_lyric_already_saved">Текст песни уже сохранен!</string>
-    <string name="toast_artist_cache_complete">Кеширование инфо об исполнителе завершено</string>
     <string name="main_act_new_ver_info_neg">Поделиться словом</string>
     <string name="dialog_add_lyric_hint">Скопируйте текст песни %s из интернета и вставьте сюда</string>
     <string name="main_act_sign_in_content">Войдите в Google, чтобы получить 1000 баллов! Это не займет больше 10 секунд.</string>
@@ -219,7 +215,7 @@
     <string name="lyric_art_info_title_button_neg">Не показывать больше</string>
     <string name="main_act_rate_us">Любите AB музыку? Пожалуйста, потратьте время, чтобы оценить его на магазине.</string>
     <string name="about_us_support_dev_title">Поддержать разработчика</string>
-    <string name="lyric_art_info_content">Сдвиньте вправо для показа биографии исполнителя и влево - для показа текста песни</string>
+    <string name="lyric_art_info_content">Сдвиньте влево для показа текста песни</string>
     <string name="app_restart_title">Необходим перезапуск приложения</string>
     <string name="select_playlist_title">Выбрать плейлист</string>
     <string name="track_info_title">Инфо трека</string>
@@ -228,8 +224,6 @@
     <string name="pos_how_to_add">Получить!</string>
     <string name="content_loading_ad">Пожалуйста, подождите, пока мы загружаем видео награды…</string>
     <string name="title_reward_failed">Ууупс</string>
-    <string name="artist_info_no_result">Невозможно загрузить биографию артиста, проверьте соединение и попробуйте снова</string>
-    <string name="tap_to_refresh_art_bio">Не получается найти биографию. Проверьте правильность тегов трека и повторите.</string>
     <string name="no_connection">Нет соединения! Коснитесь для повтора!</string>
     <string name="visit_website">Посетить сайт</string>
     <string name="empty_queue">Очистить очередь</string>
@@ -260,7 +254,6 @@
     <string name="error_invitation_not_sent">Приглашение не отправлено, пожалуйста, попробуйте еще!</string>
     <string name="write_me">Нипишите мне</string>
     <string name="title_search_youtube">Поиск на Youtube</string>
-    <string name="error_fetching_popular_tracks">Ошибка получения данных. Проверьте соединение</string>
     <string name="error_no_connection">Нет соединения!</string>
     <string name="error_no_internet">Нет Интернета!</string>
     <string name="batch_download_starting">Инициализация загрузки…</string>
@@ -290,7 +283,6 @@
     <string name="snack_unable_to_Clear">Не могу очистить</string>
     <string name="nav_explore_lyrics">поиск текст песни</string>
     <string name="nav_saved_lyrics">Сохраненные тексты песен</string>
-    <string name="no_internet_explore_lyrics">Невозможно подключиться к Интернету. нажмите для повторной попытки</string>
     <string name="title_hide_lock_button">Не показывать кнопку блокировки музыки</string>
     <string name="notif_minutes_to_sleep">"  минут до остановки"</string>
     <string name="title_ui">Интерфейс пользователя</string>
