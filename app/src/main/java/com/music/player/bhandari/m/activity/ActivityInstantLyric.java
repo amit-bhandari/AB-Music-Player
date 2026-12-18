@@ -113,12 +113,6 @@ public class ActivityInstantLyric extends AppCompatActivity implements RecyclerV
 
     @BindView(R.id.text_view_lyric_status)
     TextView lyricStatus;
-    @BindView(R.id.text_view_artist_info)
-    TextView artInfoTextView;
-    @BindView(R.id.lyric_view_wrapper)
-    View lyricWrapper;
-    @BindView(R.id.view_artist_info)
-    FloatingActionButton viewArtInfoFab;
     @BindView(R.id.fab_save_lyrics)
     FloatingActionButton saveLyrics;
     @BindView(R.id.loading_lyrics_animation)
@@ -130,7 +124,7 @@ public class ActivityInstantLyric extends AppCompatActivity implements RecyclerV
     @BindView(R.id.fab_video)
     FloatingActionButton watchVideo;
 
-    private boolean isLyricsShown = true, isLyricsSaved = false;
+    private boolean isLyricsSaved = false;
 
     private Boolean fThreadCancelled = false;
     private Boolean fIsThreadRunning = false;
@@ -196,10 +190,6 @@ public class ActivityInstantLyric extends AppCompatActivity implements RecyclerV
         mReceiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
-
-                //make sure lyrics view is shown if artist info was being shown
-                isLyricsShown = false;
-                toggleLyricsArtInfoView();
                 updateLyrics(false);
             }
         };
@@ -287,8 +277,6 @@ public class ActivityInstantLyric extends AppCompatActivity implements RecyclerV
         lyricStatus.setOnClickListener(this);
         saveLyrics.setBackgroundTintList(ColorStateList.valueOf(ColorHelper.getColor(R.color.fab_Colors_lyric_view)));
         saveLyrics.setOnClickListener(this);
-        viewArtInfoFab.setBackgroundTintList(ColorStateList.valueOf(ColorHelper.getColor(R.color.fab_Colors_lyric_view)));
-        viewArtInfoFab.setOnClickListener(this);
         watchVideo.setBackgroundTintList(ColorStateList.valueOf(ColorHelper.getColor(R.color.fab_Colors_lyric_view)));
         watchVideo.setOnClickListener(this);
         growShrinkAnimate();
@@ -367,8 +355,6 @@ public class ActivityInstantLyric extends AppCompatActivity implements RecyclerV
             getSupportActionBar().setTitle(track);
             getSupportActionBar().setSubtitle(artist);
         }
-
-        artInfoTextView.setText(getString(R.string.artist_info_loading));
 
         TrackItem item = new TrackItem();
         item.setArtist(artist);
@@ -554,11 +540,12 @@ public class ActivityInstantLyric extends AppCompatActivity implements RecyclerV
 
     @Override
     public void onArtInfoDownloaded(ArtistInfo artistInfo) {
-        this.artistInfo = artistInfo;
-        if (artistInfo.getArtistContent().equals("")) {
-            artInfoTextView.setText(R.string.artist_info_no_result);
+        if (artistInfo == null || artistInfo.getFlag() != ArtistInfo.POSITIVE
+                || artistInfo.getImageUrl() == null || artistInfo.getImageUrl().isEmpty()) {
+            this.artistInfo = null;
             return;
         }
+        this.artistInfo = artistInfo;
         OfflineStorageArtistBio.putArtistInfoToCache(artistInfo);
         new SetBlurryImagetask().execute(artistInfo);
     }
@@ -724,15 +711,6 @@ public class ActivityInstantLyric extends AppCompatActivity implements RecyclerV
                             saveOrDeleteLyrics();
                         }
                     });
-            case R.id.view_artist_info -> {
-                //clear offline stored lyrics if any and reload
-                if (artistInfo == null) {
-                    Snackbar.make(rootView, getString(R.string.art_info_not_available)
-                            , Snackbar.LENGTH_SHORT).show();
-                    return;
-                }
-                toggleLyricsArtInfoView();
-            }
             case R.id.lyrics_line -> {
                 if (recyclerView != null) {
                     int idx = recyclerView.getChildLayoutPosition(view);
@@ -747,21 +725,6 @@ public class ActivityInstantLyric extends AppCompatActivity implements RecyclerV
                 updateLyrics(true);
             }
             case R.id.fab_video -> UtilityFun.LaunchYoutube(this, track + " - " + artist);
-        }
-    }
-
-    private void toggleLyricsArtInfoView() {
-        if (isLyricsShown) {
-            lyricWrapper.setVisibility(View.GONE);
-            findViewById(R.id.artist_info_wrapper).setVisibility(View.VISIBLE);
-            artInfoTextView.setText(artistInfo.getArtistContent());
-            isLyricsShown = false;
-            viewArtInfoFab.setImageDrawable(getResources().getDrawable(R.drawable.ic_subject_black_24dp));
-        } else {
-            lyricWrapper.setVisibility(View.VISIBLE);
-            findViewById(R.id.artist_info_wrapper).setVisibility(View.GONE);
-            isLyricsShown = true;
-            viewArtInfoFab.setImageDrawable(getResources().getDrawable(R.drawable.ic_info_black_24dp));
         }
     }
 

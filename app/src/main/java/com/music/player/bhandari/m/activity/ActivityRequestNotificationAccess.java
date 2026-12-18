@@ -129,6 +129,15 @@ public class ActivityRequestNotificationAccess extends AppCompatActivity impleme
 
     private void launchMainActivity() {
         Intent mainActIntent = new Intent(this, ActivityMain.class);
+        Intent launchIntent = getIntent();
+        if (launchIntent != null) {
+            if (launchIntent.getBooleanExtra("search_lyric_on_launch", false)) {
+                mainActIntent.putExtra("search_lyric_on_launch", true);
+            }
+            if (launchIntent.getBooleanExtra("from_notif", false)) {
+                mainActIntent.putExtra("from_notif", true);
+            }
+        }
         startActivity(mainActIntent);
         finish();
     }

@@ -78,7 +78,7 @@ public class MusicLibrary {
 
     //track id to track name hashmap
     //used for shuffling tracks using track name in now playing
-    private final Map<Long, String> trackMap = new HashMap<>();
+    private final Map<Long, String> trackMap = Collections.synchronizedMap(new HashMap<>());
 
     private MusicLibrary() {
         this.context = MyApp.getContext();
@@ -598,7 +598,7 @@ public class MusicLibrary {
         return null;
     }
 
-    public int getIdFromFilePath(String filePath) {
+    public long getIdFromFilePath(String filePath) {
         if (filePath.contains("\"")) {
             filePath = UtilityFun.escapeDoubleQuotes(filePath);
         }
@@ -612,17 +612,20 @@ public class MusicLibrary {
 
         if (cursor != null && cursor.getCount() != 0) {
             cursor.moveToFirst();
-            int id;
+            long id;
             try {
-                id = cursor.getInt(0);
+                id = cursor.getLong(0);
             } catch (Exception e) {
                 cursor.close();
-                return -1;
+                return -1L;
             }
             cursor.close();
             return id;
         } else {
-            return -1;
+            if (cursor != null) {
+                cursor.close();
+            }
+            return -1L;
         }
     }
 
@@ -699,10 +702,6 @@ public class MusicLibrary {
     private synchronized void updateArtistInfo() {
         artistUrls.clear();
         artistUrls.putAll(OfflineStorageArtistBio.getArtistImageUrls());
-    }
-
-    public synchronized void putEntryInArtistUrl(String artist, String link) {
-        artistUrls.put(artist, link);
     }
 
     public @NonNull HashMap<String, String> getArtistUrls() {

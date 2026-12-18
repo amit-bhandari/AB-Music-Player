@@ -54,6 +54,9 @@ public class DbHelperUserMusicData extends SQLiteOpenHelper {
             + TABLE_NAME + " (" + KEY_TITLE + " TEXT, " + KEY_ID + " INTEGER, " + KEY_COUNT + " INTEGER, " + KEY_TIME_STAMP + " INTEGER, "
             + KEY_LAST_PLAYING_QUEUE + " INTEGER, " + KEY_FAV + " INTEGER);";
 
+    private static final String CREATE_INDEX_SONG_ID = "CREATE INDEX IF NOT EXISTS idx_user_music_data_song_id ON "
+            + TABLE_NAME + " (" + KEY_ID + ");";
+
     public DbHelperUserMusicData(Context context) {
         super(context, DATABASE_NAME, null, DATABASE_VERSION);
     }
@@ -61,6 +64,15 @@ public class DbHelperUserMusicData extends SQLiteOpenHelper {
     @Override
     public void onCreate(SQLiteDatabase db) {
         db.execSQL(TABLE_CREATE_NEW);
+        db.execSQL(CREATE_INDEX_SONG_ID);
+    }
+
+    @Override
+    public void onOpen(SQLiteDatabase db) {
+        super.onOpen(db);
+        if (!db.isReadOnly()) {
+            db.execSQL(CREATE_INDEX_SONG_ID);
+        }
     }
 
     @Override

@@ -110,12 +110,6 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
 
     @BindView(R.id.text_view_lyric_status)
     TextView lyricStatus;
-    @BindView(R.id.text_view_artist_info)
-    TextView artInfoTextView;
-    @BindView(R.id.lyric_view_wrapper)
-    View lyricWrapper;
-    @BindView(R.id.view_artist_info)
-    FloatingActionButton viewArtInfoFab;
     @BindView(R.id.fab_save_lyrics)
     FloatingActionButton saveLyrics;
     @BindView(R.id.fab_video)
@@ -135,7 +129,6 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
     private ArtistInfo artistInfo;
 
     private boolean isLyricsSaved = false;
-    private boolean isLyricsShown = true;
 
     LyricsViewAdapter adapter;
 
@@ -205,8 +198,6 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
         watchVideo.setVisibility(View.VISIBLE);
 
         growShrinkAnimate();
-        viewArtInfoFab.setBackgroundTintList(ColorStateList.valueOf(ColorHelper.getWidgetColor()));
-        viewArtInfoFab.setOnClickListener(this);
         rootView.setBackgroundColor(ColorHelper.getColor(R.color.blackTransparent));
     }
 
@@ -264,17 +255,6 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
                 });
                 break;
 
-            case R.id.view_artist_info:
-                //clear offline stored lyrics if any and reload
-                if (artistInfo == null) {
-                    Snackbar.make(rootView, getString(R.string.art_info_not_available)
-                            , Snackbar.LENGTH_SHORT).show();
-                    return;
-                }
-
-                toggleLyricsArtInfoView();
-                break;
-
             case R.id.lyrics_line:
                 int idx = recyclerView.getChildLayoutPosition(v);
                 if (actionModeActive) {
@@ -289,7 +269,7 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
                 break;
 
             case R.id.fab_video:
-                if (artistInfo != null) {
+                if (artistInfo != null && artistInfo.getCorrectedArtist() != null && !artistInfo.getCorrectedArtist().isEmpty()) {
                     UtilityFun.LaunchYoutube(this, trackTitle + " - " + artistInfo.getCorrectedArtist());
                 } else {
                     UtilityFun.LaunchYoutube(this, trackTitle + " - " + artist);
@@ -322,21 +302,6 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
                 Snackbar.make(rootView, getString(R.string.error_saving_instant_lyrics)
                         , Snackbar.LENGTH_SHORT).show();
             }
-        }
-    }
-
-    private void toggleLyricsArtInfoView() {
-        if (isLyricsShown) {
-            lyricWrapper.setVisibility(View.GONE);
-            findViewById(R.id.artist_info_wrapper).setVisibility(View.VISIBLE);
-            artInfoTextView.setText(artistInfo.getArtistContent());
-            isLyricsShown = false;
-            viewArtInfoFab.setImageDrawable(getResources().getDrawable(R.drawable.ic_subject_black_24dp));
-        } else {
-            lyricWrapper.setVisibility(View.VISIBLE);
-            findViewById(R.id.artist_info_wrapper).setVisibility(View.GONE);
-            isLyricsShown = true;
-            viewArtInfoFab.setImageDrawable(getResources().getDrawable(R.drawable.ic_info_black_24dp));
         }
     }
 
@@ -557,8 +522,6 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
             getSupportActionBar().setSubtitle(artist);
         }
 
-        artInfoTextView.setText(getString(R.string.artist_info_loading));
-
         TrackItem item = new TrackItem();
         item.setArtist(artist);
         item.setTitle(trackTitle);
@@ -732,11 +695,12 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
 
     @Override
     public void onArtInfoDownloaded(ArtistInfo artistInfo) {
-        this.artistInfo = artistInfo;
-        if (artistInfo.getArtistContent().equals("")) {
-            artInfoTextView.setText(R.string.artist_info_no_result);
+        if (artistInfo == null || artistInfo.getFlag() != ArtistInfo.POSITIVE
+                || artistInfo.getImageUrl() == null || artistInfo.getImageUrl().isEmpty()) {
+            this.artistInfo = null;
             return;
         }
+        this.artistInfo = artistInfo;
         OfflineStorageArtistBio.putArtistInfoToCache(artistInfo);
         new ActivityLyricView.SetBlurryImagetask().execute(artistInfo);
     }

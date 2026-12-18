@@ -100,6 +100,7 @@ public class PlayerService extends Service implements
     //playlist (now playing)
     private ArrayList<Long> trackList = new ArrayList<>();
     private TrackItem currentTrack;
+    private boolean needsQueueBackfillOnRefresh = false;
     private int currentVolume = 0;
     private boolean fVolumeIsBeingChanged = false;
 
@@ -361,6 +362,7 @@ public class PlayerService extends Service implements
                         if (getStatus() == PLAYING) {
                             mediaPlayer.pause();
                             setStatus(PAUSED);
+                            saveCurrentSongState(false);
                             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
                                 PlaybackStateCompat state = new PlaybackStateCompat.Builder()
                                         .setActions(
@@ -387,7 +389,24 @@ public class PlayerService extends Service implements
                         break;
 
                     case Constants.ACTION.REFRESH_LIB:
-                        if (currentTrack == null || trackList.isEmpty()) {
+                        if (needsQueueBackfillOnRefresh && currentTrack != null) {
+                            ArrayList<Long> defaultList = MusicLibrary.getInstance().getDefaultTracklistNew();
+                            if (!defaultList.isEmpty()) {
+                                long currentId = currentTrack.getId();
+                                trackList.clear();
+                                trackList.addAll(defaultList);
+                                if (!trackList.contains(currentId)) {
+                                    trackList.add(0, currentId);
+                                }
+                                currentTrackPosition = trackList.indexOf(currentId);
+                                if (MyApp.getPref().getBoolean(Constants.PREFERENCES.SHUFFLE, false)) {
+                                    shuffle(true);
+                                }
+                                needsQueueBackfillOnRefresh = false;
+                                notifyUI();
+                                storeTracklist();
+                            }
+                        } else if (currentTrack == null || trackList.isEmpty()) {
                             trackList.clear();
                             trackList.addAll(MusicLibrary.getInstance().getDefaultTracklistNew());
                             if (!trackList.isEmpty()) {
@@ -395,7 +414,7 @@ public class PlayerService extends Service implements
                                     if (trackList.size() == 1) {
                                         //to avoid sending 0 to nextInt function
                                         currentTrack = MusicLibrary.getInstance().getTrackItemFromId(trackList.get(0));
-                                        currentTrackPosition = 1;
+                                        currentTrackPosition = 0;
                                     } else {
                                         int random = new Random().nextInt(trackList.size() - 1);
                                         currentTrack = MusicLibrary.getInstance().getTrackItemFromId(trackList.get(random));
@@ -913,7 +932,7 @@ public class PlayerService extends Service implements
 
     //this will be called when clicked on shuffle button on now playing
     public void shuffle(boolean shuffleStatus) {
-        if (!trackList.isEmpty()) {
+        if (!trackList.isEmpty() && currentTrackPosition >= 0 && currentTrackPosition < trackList.size()) {
             Long currentSongPlaying = trackList.get(currentTrackPosition);
             if (shuffleStatus) {
                 Collections.shuffle(trackList);
@@ -1194,7 +1213,7 @@ public class PlayerService extends Service implements
         }
 
         //sometimes player may shut down abruptly, make sure you save the current queue every time song changes
-        //storeTracklist();
+        storeTracklist();
     }
 
     private void setSessionState() {
@@ -1251,6 +1270,7 @@ public class PlayerService extends Service implements
                     mediaPlayer.pause();
                     setStatus(PAUSED);
                     setSessionState();
+                    saveCurrentSongState(false);
                 } catch (IllegalStateException ignored) {
                 }
                 break;
@@ -1277,6 +1297,7 @@ public class PlayerService extends Service implements
         }
         setStatus(PAUSED);
         setSessionState();
+        saveCurrentSongState(false);
         PostNotification();
         updateWidget(false);
     }
@@ -1392,7 +1413,7 @@ public class PlayerService extends Service implements
     }
 
     public int getCurrentTrackProgress() {
-        if (status > STOPPED) {
+        if (status > STOPPED && isMediaPlayerPrepared && !isMediaPlayerPreparing) {
             try {
                 return mediaPlayer.getCurrentPosition();
             } catch (IllegalStateException e) {
@@ -1440,6 +1461,7 @@ public class PlayerService extends Service implements
     }
 
     public void setTrackList(ArrayList<Long> tracklist1) {
+        needsQueueBackfillOnRefresh = false;
         this.trackList.clear();
         this.trackList.addAll(tracklist1);
     }
@@ -1484,6 +1506,7 @@ public class PlayerService extends Service implements
     @Override
     public void onTaskRemoved(Intent rootIntent) {
         super.onTaskRemoved(rootIntent);
+        storeTracklist(getStatus() != PLAYING);
         if (getStatus() != PLAYING) {
             if (MyApp.getPref().getInt(getString(R.string.pref_sleep_timer), 0) != 0) {
                 MyApp.getPref().edit().putInt(getString(R.string.pref_sleep_timer), 0).apply();
@@ -1499,7 +1522,7 @@ public class PlayerService extends Service implements
     public void onDestroy() {
         Log.d("PlayerService", "onDestroy: ");
         updateWidget(false);
-        storeTracklist();
+        storeTracklist(true);
         //mNotificationManager.cancelAll();
         mNotificationManager.cancel(Constants.NOTIFICATION_ID.FOREGROUND_SERVICE);
 
@@ -1535,13 +1558,32 @@ public class PlayerService extends Service implements
     }
 
     public void storeTracklist() {
+        storeTracklist(false);
+    }
 
+    private void storeTracklist(boolean synchronous) {
+        saveCurrentSongState(synchronous);
         //send copy to avoid concurrent modification
-        PlaylistManager.getInstance(getApplicationContext()).StoreLastPlayingQueueNew(new ArrayList<>(trackList));
+        PlaylistManager.getInstance(getApplicationContext())
+                .StoreLastPlayingQueueNew(new ArrayList<>(trackList), synchronous);
+    }
+
+    private void saveCurrentSongState(boolean commitSynchronously) {
+        if (currentTrack == null) {
+            return;
+        }
         try {
-            MyApp.getPref().edit().putString(Constants.PREFERENCES.STORED_SONG_ID, currentTrack.getId() + "").apply();
-            MyApp.getPref().edit().putInt(Constants.PREFERENCES.STORED_SONG_POSITION_DURATION, getCurrentTrackProgress()).apply();
-            Log.d("PlayerService", "storeTracklist: " + currentTrack.getId());
+            SharedPreferences.Editor editor = MyApp.getPref().edit()
+                    .putString(Constants.PREFERENCES.STORED_SONG_ID, String.valueOf(currentTrack.getId()));
+            if (isMediaPlayerPrepared || playAfterPrepare) {
+                editor.putInt(Constants.PREFERENCES.STORED_SONG_POSITION_DURATION, getCurrentTrackProgress());
+            }
+            if (commitSynchronously) {
+                editor.commit();
+            } else {
+                editor.apply();
+            }
+            Log.d("PlayerService", "saveCurrentSongState: " + currentTrack.getId());
         } catch (Exception ignored) {
 
         }
@@ -1559,7 +1601,7 @@ public class PlayerService extends Service implements
         }
 
         TrackItem restoredTrack = null;
-        if (!trackList.isEmpty() && trackList.contains(id)) {
+        if (id != -1L) {
             try {
                 restoredTrack = MusicLibrary.getInstance().getTrackItemFromId(id);
             } catch (Exception e) {
@@ -1585,7 +1627,7 @@ public class PlayerService extends Service implements
                 if (trackList.size() == 1) {
                     //to avoid sending 0 to nextInt function
                     currentTrack = MusicLibrary.getInstance().getTrackItemFromId(trackList.get(0));
-                    currentTrackPosition = 1;
+                    currentTrackPosition = 0;
                 } else {
                     int random = new Random().nextInt(trackList.size() - 1);
                     currentTrack = MusicLibrary.getInstance().getTrackItemFromId(trackList.get(random));
@@ -1596,6 +1638,23 @@ public class PlayerService extends Service implements
                 //Toast.makeText(getApplicationContext(),"Empty library!",Toast.LENGTH_LONG).show();
             }
         } else {
+            if (!trackList.contains(id)) {
+                boolean wasEmpty = trackList.isEmpty();
+                if (wasEmpty) {
+                    try {
+                        trackList.addAll(MusicLibrary.getInstance().getDefaultTracklistNew());
+                    } catch (Exception e) {
+                        trackList.clear();
+                        Log.v(Constants.TAG, e.toString());
+                    }
+                    if (trackList.isEmpty()) {
+                        needsQueueBackfillOnRefresh = true;
+                    }
+                }
+                if (!trackList.contains(id)) {
+                    trackList.add(0, id);
+                }
+            }
             currentTrackPosition = trackList.indexOf(id);
             currentTrack = restoredTrack;
             Log.d("PlayerService", "restoreTracklist: " + currentTrack.getTitle());

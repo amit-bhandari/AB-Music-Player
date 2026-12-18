@@ -51,7 +51,6 @@ import com.music.player.bhandari.m.UIElementHelper.MyDialogBuilder;
 import com.music.player.bhandari.m.UIElementHelper.TypeFaceHelper;
 import com.music.player.bhandari.m.adapter.AlbumLibraryAdapter;
 import com.music.player.bhandari.m.adapter.SecondaryLibraryAdapter;
-import com.music.player.bhandari.m.customViews.ExpandableTextView;
 import com.music.player.bhandari.m.equalizer.EqualizerHelper;
 import com.music.player.bhandari.m.model.Constants;
 import com.music.player.bhandari.m.model.MusicLibrary;
@@ -94,8 +93,6 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
     RecyclerView mRecyclerView;
     @BindView(R.id.albumsInArtistFrag)
     RecyclerView mAlbumsRecyclerView;
-    @BindView(R.id.artistBio)
-    ExpandableTextView artistBio;
 
     private SecondaryLibraryAdapter adapter;
 
@@ -258,7 +255,9 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
                     final ArtistInfo mArtistInfo = OfflineStorageArtistBio.getArtistBioFromTrackItem(item);
                     //second check is added to make sure internet call will happen
                     //when user manually changes artist tag
-                    if (mArtistInfo != null && item.getArtist().trim().equals(mArtistInfo.getOriginalArtist().trim())) {
+                    if (mArtistInfo != null && mArtistInfo.getFlag() == ArtistInfo.POSITIVE
+                            && mArtistInfo.getOriginalArtist() != null && item.getArtist() != null
+                            && item.getArtist().trim().equals(mArtistInfo.getOriginalArtist().trim())) {
                         handler.post(() -> onArtInfoDownloaded(mArtistInfo));
                     } else if (UtilityFun.isConnectedToInternet()) {
                         String artist = item.getArtist();
@@ -336,7 +335,7 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
                 if (item != null) {
                     String url = MusicLibrary.getInstance().getArtistUrls().get(item.getArtist());
                     Log.d("SecondaryLibraryActivi", "onCreate: url " + url);
-                    if (UtilityFun.isConnectedToInternet() && url != null) {
+                    if (UtilityFun.isConnectedToInternet() && url != null && !url.isEmpty()) {
                         setArtistImage(url);
                     } else {
                         int defaultAlbumArtSetting = MyApp.getPref().getInt(getString(R.string.pref_default_album_art), 0);
@@ -409,10 +408,12 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
     private void setTextAndIconColor() {
         songNameMiniPlayer.setTextColor(ColorHelper.getPrimaryTextColor());
         artistNameMiniPlayer.setTextColor(ColorHelper.getSecondaryTextColor());
-        artistBio.setTextColor(ColorHelper.getPrimaryTextColor());
     }
 
     private void setArtistImage(String url) {
+        if (url == null || url.isEmpty()) {
+            return;
+        }
         Glide
                 .with(getApplicationContext())
                 .load(url)
@@ -448,10 +449,11 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
                                         if (UtilityFun.isConnectedToInternet() &&
                                                 !MyApp.getPref().getBoolean(getString(R.string.pref_data_saver), false)) {
                                             final String url = MusicLibrary.getInstance().getArtistUrls().get(playerService.getCurrentTrack().getArtist());
-                                            if (url != null)
+                                            if (url != null && !url.isEmpty()) {
                                                 request.load(Uri.parse(url))
                                                         .into(albumArtIv);
-                                            return true;
+                                                return true;
+                                            }
                                         }
                                         return false;
                                     }
@@ -469,10 +471,11 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
                                         if (UtilityFun.isConnectedToInternet() &&
                                                 !MyApp.getPref().getBoolean(getString(R.string.pref_data_saver), false)) {
                                             final String url = MusicLibrary.getInstance().getArtistUrls().get(playerService.getCurrentTrack().getArtist());
-                                            if (url != null)
+                                            if (url != null && !url.isEmpty()) {
                                                 request.load(Uri.parse(url))
                                                         .into(albumArtIv);
-                                            return true;
+                                                return true;
+                                            }
                                         }
                                         return false;
                                     }
@@ -724,12 +727,12 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
 
     @Override
     public void onArtInfoDownloaded(ArtistInfo artistInfo) {
-        if (artistInfo == null) return;
+        if (artistInfo == null || artistInfo.getFlag() != ArtistInfo.POSITIVE) return;
 
-        artistBio.setVisibility(View.VISIBLE);
-        artistBio.setText(artistInfo.getArtistContent());
-
-        setArtistImage(artistInfo.getImageUrl());
+        String url = artistInfo.getImageUrl();
+        if (url != null && !url.isEmpty()) {
+            setArtistImage(url);
+        }
     }
 
     //for catching exception generated by recycler view which was causing abend, no other way to handle this

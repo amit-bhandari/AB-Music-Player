@@ -134,8 +134,6 @@
     <string name="signed_out">Signed out</string>
     <string name="network_error">Network Error, try again later!</string>
     <string name="unknown_error">Unknown Error, try again later!</string>
-    <string name="error_invalid_url">Invalid URL!</string>
-    <string name="art_info_not_available">Artist info not available at the moment, try again later</string>
     <string name="lyrics_saved">Lyrics saved</string>
     <string name="lyrics_removed">Lyrics Removed</string>
     <string name="error_unable_to_share">Sorry, Unable to share this file</string>
@@ -194,8 +192,6 @@
     <string name="instant_lyric_saved">Lyrics saved</string>
     <string name="instant_lyric_already_saved">Lyrics already saved!</string>
 
-    <string name="toast_artist_cache_complete">Artist info local caching complete</string>
-
     <string name="first_launch_lyric_card_no_internet">Internet is needed for loading images for cards. Images will be downloaded once and will be cached for later use.</string>
     <string name="first_launch_lyric_card">First launch might take a while for loading images from our servers. Subsequent launches should work lightning fast!</string>
     <string name="share_lyric_card_extra_text"><![CDATA[Created using AB Music -> https://tinyurl.com/mtxvchw]]></string>
@@ -253,7 +249,7 @@
     <string name="main_act_whats_new_neg">Share the word!</string>
 
     <string name="lyric_art_info_title">Getting started!</string>
-    <string name="lyric_art_info_content">Swipe right for Artist Bio and left for Lyrics</string>
+    <string name="lyric_art_info_content">Swipe left for Lyrics</string>
     <string name="lyric_art_info_button_p">Got it!</string>
     <string name="lyric_art_info_title_button_neg">Never show Again</string>
 
@@ -360,7 +356,7 @@
     <string name="turn_on">Turn On</string>
     <string name="turn_off">Turn Off</string>
     <string name="notifications_title">Push Notifications</string>
-    <string name="notification_content">Enabling this will allow AB Music to show notifications about trending lyrics and new exciting offers!</string>
+    <string name="notification_content">Enabling this will allow AB Music to show notifications about new features and offers!</string>
     <string name="instant_lyrics_title">Instant Lyrics</string>
     <string name="instant_lyrics_content">Enabling this allows AB Music to fetch Lyrics whenever Music starts playing in your device,
             no matter in which application. Whenever you play music in your device, notification will be displayed for fetching lyrics.
@@ -411,11 +407,7 @@
 
 
     <!-- now playing screen -->
-    <!--artist info and lyrics fragment -->
-    <string name="artist_info_loading">Loading artist bio, please wait…!</string>
-    <string name="artist_info_no_result">Unable to search artist bio, make sure that audio tags are correct and touch here to retry!</string>
-    <string name="tap_to_refresh_art_bio">Unable to fetch artist bio, Please make sure audio is correctly tagged! \n
-                Touch here to retry!</string>
+    <!-- lyrics fragment -->
     <string name="tag_update">Please make sure audio tags are correct!</string>
     <string name="tap_to_refresh_lyrics">Lyrics not found, Touch here to retry!</string>
     <string name="lyrics_coming_soon">Lyrics coming soon!</string>
@@ -568,16 +560,12 @@
 
     <string name="nav_explore_lyrics">Search Lyrics</string>
     <string name="nav_saved_lyrics">Saved Lyrics</string>
-    <string name="lyrics_explore">Search Lyrics</string>
     <string name="title_search_youtube">Search Youtube</string>
-    <string name="no_internet_explore_lyrics">Unable to connect to Internet, click here to retry!</string>
-    <string name="error_fetching_popular_tracks">Error fetching data, Please make sure you are connected!</string>
     <string name="title_search_lyrics">Search Lyrics</string>
     <string name="pos_search_lyric">Search</string>
     <string name="error_empty_title_lyric_search">Enter title</string>
     <string name="unknown_artist">unknown</string>
     <string name="notification_channel">channel_01</string>
-    <string name="trending_now_in">Top tracks in %s (from Last.fm)</string>
 
 
     <!-- Misc -->
@@ -775,7 +763,6 @@
     <string name="pref_last_equ_setting">pref_equ_setting</string>
 
     <!-- strings for shared preferences -->
-    <string name="pref_artinfo_libload">pref_artist_info_load_time</string>
     <string name="pref_continuous_playback">pref_continuous_playback</string>
     <string name="pref_disc_rotation_speed">pref_disc_rotation_speed</string>
     <string name="pref_rate_reward_granted">pref_rate_reward_granted</string>
@@ -873,7 +860,6 @@
     <string name="reward_video_ad">ca-app-pub-3876828674787345/7463482972</string>
     <string name="equalizer_banner">ca-app-pub-3876828674787345/4407714848</string>
     <string name="banner_disc_fragment">ca-app-pub-3876828674787345/1355430075</string>
-    <string name="banner_lyrics_explore">ca-app-pub-3876828674787345/5106014967</string>
     <string name="banner_lyric_view">ca-app-pub-3876828674787345/2111351817</string>
     <string name="banner_tag_editor">ca-app-pub-3876828674787345/7980548178</string>
     <string name="inter_settings_activity">ca-app-pub-3876828674787345/6269116115</string>
@@ -895,12 +881,9 @@
 
     <string name="album_art_dir_name">albumArtThumbsABMusic</string>
     <string name="au_email_id">amit.bhandari.c@gmail.com</string>
-    <string name="last_fm_declaration">All the artist bio and images have copyright of last.fm and I claim no ownership
-    for those! </string>
     <string name="apache_libraries">  \u0020android appcompat-v7 \n android support-v4 \n android support design \n
                                         android support cardview \n com.wang.avi:library  \n com.sothree.slidinguppanel \n
-    com.squareup:seismic \n jp.wasabeef:blurry \n com.github.viethoa:fastscroller \n com.squareup.retrofit:retrofit
-      \n com.squareup.okhttp:okhttp \n com.getkeepsafe.taptargetview:taptargetview \n com.sackcentury:shinebutton \n uk.co.chrisjenx:calligraphy
+    com.squareup:seismic \n jp.wasabeef:blurry \n com.github.viethoa:fastscroller \n com.squareup.okhttp:okhttp \n com.getkeepsafe.taptargetview:taptargetview \n com.sackcentury:shinebutton \n uk.co.chrisjenx:calligraphy
     \n com.jakewharton:butterknife \n com.theartofdev.edmodo:android-image-cropper \n com.squareup.leakcanary:leakcanary-android
     </string>
 
