@@ -42,6 +42,7 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.ActionBarDrawerToggle;
 import androidx.appcompat.app.AppCompatActivity;
@@ -310,6 +311,10 @@ public class ActivityMain extends AppCompatActivity
 
         }
         setSupportActionBar(toolbar);
+        if (getSupportActionBar() != null) {
+            // Clear Calligraphy3's temporary " " subtitle placeholder cached by ToolbarWidgetWrapper so it isn't restored when exiting search.
+            getSupportActionBar().setSubtitle(null);
+        }
 
         mReceiverForMiniPLayerUpdate = new BroadcastReceiver() {
             @Override
@@ -469,6 +474,13 @@ public class ActivityMain extends AppCompatActivity
         firstTimeInfoManage();
 
         setTextAndIconColor();
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                handleBackPressed();
+            }
+        });
     }
 
     private void setTextAndIconColor() {
@@ -888,8 +900,7 @@ public class ActivityMain extends AppCompatActivity
         viewPager.setAdapter(viewPagerAdapter);
     }
 
-    @Override
-    public void onBackPressed() {
+    private void handleBackPressed() {
 
         DrawerLayout drawer = findViewById(R.id.drawer_layout);
         int count = getSupportFragmentManager().getBackStackEntryCount();
@@ -909,7 +920,7 @@ public class ActivityMain extends AppCompatActivity
             handleSearch();
         } else {
             if (backPressedOnce) {
-                super.onBackPressed();
+                finish();
                 return;
             }
 
@@ -1664,29 +1675,25 @@ public class ActivityMain extends AppCompatActivity
             case KeyEvent.KEYCODE_MEDIA_PLAY:
                 playerService.play();
                 updateUI(false);
-                break;
+                return true;
 
             case KeyEvent.KEYCODE_MEDIA_NEXT:
                 playerService.nextTrack();
                 updateUI(false);
-                break;
+                return true;
 
             case KeyEvent.KEYCODE_MEDIA_PREVIOUS:
                 playerService.prevTrack();
                 updateUI(false);
-                break;
+                return true;
 
             case KeyEvent.KEYCODE_MEDIA_STOP:
                 playerService.stop();
                 updateUI(false);
-                break;
-
-            case KeyEvent.KEYCODE_BACK:
-                onBackPressed();
-                break;
+                return true;
         }
 
-        return false;
+        return super.onKeyDown(keyCode, event);
     }
 
     @Override

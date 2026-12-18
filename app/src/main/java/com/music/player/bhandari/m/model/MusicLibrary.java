@@ -237,7 +237,7 @@ public class MusicLibrary {
 
                     if (cursor.getInt(cursor.getColumnIndex(MediaStore.Audio.Media.DURATION)) > SHORT_CLIPS_TIME_IN_MS) {
                         dataItemsForTracks.put(cursor.getLong(cursor.getColumnIndex(MediaStore.Audio.Media._ID)),
-                                new dataItem(cursor.getInt(cursor.getColumnIndex(MediaStore.Audio.Media._ID))
+                                new dataItem(cursor.getLong(cursor.getColumnIndex(MediaStore.Audio.Media._ID))
                                         , cursor.getString(cursor.getColumnIndex(MediaStore.Audio.Media.TITLE))
                                         , cursor.getLong(cursor.getColumnIndex(MediaStore.Audio.Media.ARTIST_ID))
                                         , cursor.getString(cursor.getColumnIndex(MediaStore.Audio.Media.ARTIST))
@@ -549,7 +549,7 @@ public class MusicLibrary {
                     cursor.getString(INDEX_FOR_TRACK_CURSOR.DURATION),
                     cursor.getLong(INDEX_FOR_TRACK_CURSOR.ALBUM_ID),
                     cursor.getLong(cursor.getColumnIndex(MediaStore.Audio.Media.ARTIST_ID)),
-                    cursor.getInt(INDEX_FOR_TRACK_CURSOR._ID));
+                    cursor.getLong(INDEX_FOR_TRACK_CURSOR._ID));
             cursor.close();
             return item;
         }
@@ -591,7 +591,7 @@ public class MusicLibrary {
                     cursor.getString(INDEX_FOR_TRACK_CURSOR.DURATION),
                     cursor.getLong(INDEX_FOR_TRACK_CURSOR.ALBUM_ID),
                     cursor.getLong(cursor.getColumnIndex(MediaStore.Audio.Media.ARTIST_ID)),
-                    cursor.getInt(INDEX_FOR_TRACK_CURSOR._ID));
+                    cursor.getLong(INDEX_FOR_TRACK_CURSOR._ID));
             cursor.close();
             return item;
         }

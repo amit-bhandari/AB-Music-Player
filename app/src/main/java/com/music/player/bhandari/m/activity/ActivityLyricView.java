@@ -15,6 +15,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -185,6 +186,14 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
         handler = new Handler(Looper.getMainLooper());
 
         initializeListeners();
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                finish();
+                overridePendingTransition(android.R.anim.slide_in_left, android.R.anim.slide_out_right);
+            }
+        });
     }
 
     private void initializeListeners() {
@@ -401,19 +410,11 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
     }
 
     @Override
-    public void onBackPressed() {
-        super.onBackPressed();
-        finish();
-        //startActivity(new Intent(this, ActivityExploreLyrics.class));
-        overridePendingTransition(android.R.anim.slide_in_left, android.R.anim.slide_out_right);
-    }
-
-    @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         switch (item.getItemId()) {
             case android.R.id.home:
-                onBackPressed();
-                break;
+                getOnBackPressedDispatcher().onBackPressed();
+                return true;
 
             case R.id.action_share:
                 shareLyrics();

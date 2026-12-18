@@ -40,6 +40,7 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
@@ -265,6 +266,13 @@ public class ActivityNowPlaying extends AppCompatActivity implements
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
             getSupportActionBar().setDisplayShowHomeEnabled(true);
         }
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                handleBackPressed();
+            }
+        });
 
         final View playQueueHandle = findViewById(R.id.handle_current_queue);
         playQueueHandle.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
@@ -737,10 +745,10 @@ public class ActivityNowPlaying extends AppCompatActivity implements
         return true;
     }
 
-    @Override
-    public void onBackPressed() {
+    private void handleBackPressed() {
         //
-        if (slidingUpPanelLayout.getPanelState() == SlidingUpPanelLayout.PanelState.EXPANDED) {
+        if (slidingUpPanelLayout != null
+                && slidingUpPanelLayout.getPanelState() == SlidingUpPanelLayout.PanelState.EXPANDED) {
             slidingUpPanelLayout.setPanelState(SlidingUpPanelLayout.PanelState.COLLAPSED);
             return;
         }
@@ -757,11 +765,7 @@ public class ActivityNowPlaying extends AppCompatActivity implements
             // return;
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            finishAfterTransition();
-        } else {
-            super.onBackPressed();
-        }
+        finishAfterTransition();
     }
 
     @Override
@@ -1119,7 +1123,6 @@ public class ActivityNowPlaying extends AppCompatActivity implements
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
-        // super.onKeyDown(keyCode,event);
         switch (keyCode) {
             case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
             case KeyEvent.KEYCODE_MEDIA_PAUSE:
@@ -1127,36 +1130,32 @@ public class ActivityNowPlaying extends AppCompatActivity implements
                 playerService.play();
                 updateDisc();
                 // togglePlayPauseButton();
-                break;
+                return true;
 
             case KeyEvent.KEYCODE_MEDIA_NEXT:
                 playerService.nextTrack();
                 UpdateUI(null);
-                break;
+                return true;
 
             case KeyEvent.KEYCODE_MEDIA_PREVIOUS:
                 playerService.prevTrack();
                 UpdateUI(null);
-                break;
+                return true;
 
             case KeyEvent.KEYCODE_MEDIA_STOP:
                 playerService.stop();
                 UpdateUI(null);
-                break;
-
-            case KeyEvent.KEYCODE_BACK:
-                onBackPressed();
-                break;
+                return true;
 
             case KeyEvent.KEYCODE_VOLUME_UP:
             case KeyEvent.KEYCODE_VOLUME_DOWN:
             case KeyEvent.KEYCODE_VOLUME_MUTE:
-                super.onKeyDown(keyCode, event);
+                boolean handled = super.onKeyDown(keyCode, event);
                 Log.v(Constants.TAG, keyCode + " v " + audioManager.getStreamVolume(AudioManager.STREAM_MUSIC));
-                break;
+                return handled;
         }
 
-        return false;
+        return super.onKeyDown(keyCode, event);
     }
 
     private void updateDisc() {

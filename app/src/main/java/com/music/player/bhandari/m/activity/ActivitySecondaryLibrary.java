@@ -24,6 +24,7 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.app.ActivityCompat;
@@ -204,6 +205,14 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
             getSupportActionBar().setDisplayShowHomeEnabled(true);
         }
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                finish();
+                overridePendingTransition(android.R.anim.slide_in_left, android.R.anim.slide_out_right);
+            }
+        });
 
         if (getIntent() != null) {
             status = getIntent().getIntExtra("status", 0);
@@ -565,7 +574,7 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
     public boolean onOptionsItemSelected(MenuItem item) {
         switch (item.getItemId()) {
             case android.R.id.home -> {
-                onBackPressed();
+                getOnBackPressedDispatcher().onBackPressed();
                 return true;
             }
             case R.id.action_settings ->
@@ -690,23 +699,27 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
     }
 
     @Override
-    public void onBackPressed() {
-        super.onBackPressed();
-        overridePendingTransition(android.R.anim.slide_in_left, android.R.anim.slide_out_right);
-    }
-
-    @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         switch (keyCode) {
-            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY ->
-                    playerService.play();
-            case KeyEvent.KEYCODE_MEDIA_NEXT -> playerService.nextTrack();
-            case KeyEvent.KEYCODE_MEDIA_PREVIOUS -> playerService.prevTrack();
-            case KeyEvent.KEYCODE_MEDIA_STOP -> playerService.stop();
-            case KeyEvent.KEYCODE_BACK -> onBackPressed();
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY -> {
+                playerService.play();
+                return true;
+            }
+            case KeyEvent.KEYCODE_MEDIA_NEXT -> {
+                playerService.nextTrack();
+                return true;
+            }
+            case KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
+                playerService.prevTrack();
+                return true;
+            }
+            case KeyEvent.KEYCODE_MEDIA_STOP -> {
+                playerService.stop();
+                return true;
+            }
         }
 
-        return false;
+        return super.onKeyDown(keyCode, event);
     }
 
     @Override
