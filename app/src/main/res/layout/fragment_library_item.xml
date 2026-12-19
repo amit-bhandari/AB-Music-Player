@@ -4,8 +4,10 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/libraryItem"
-    app:cardBackgroundColor="@color/colorTransparent"
+    app:cardBackgroundColor="@color/blackTransparentLighter"
     app:cardCornerRadius="33dp"
+    app:cardElevation="0dp"
+    app:cardMaxElevation="0dp"
     android:layout_margin="3dp"
     android:layout_width="match_parent"
     android:layout_height="70dp">
@@ -22,6 +24,8 @@
             android:scaleType="centerCrop"
             android:id="@+id/album_art_wrapper"
             app:cardCornerRadius="30dp"
+            app:cardElevation="0dp"
+            app:cardMaxElevation="0dp"
             android:innerRadius="0dp"
             android:shape="ring">
 
