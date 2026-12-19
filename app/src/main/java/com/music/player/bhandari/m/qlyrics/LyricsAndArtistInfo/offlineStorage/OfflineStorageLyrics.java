@@ -148,7 +148,7 @@ public class OfflineStorageLyrics {
         SQLiteDatabase db = null;
         try {
             DbHelperLyrics dbHelperLyrics = new DbHelperLyrics(MyApp.getContext());
-            db = dbHelperLyrics.getReadableDatabase();
+            db = dbHelperLyrics.getWritableDatabase();
             dbHelperLyrics.onCreate(db);
 
             String where = DbHelperLyrics._ID + " = " + item.getId();
@@ -342,7 +342,7 @@ public class OfflineStorageLyrics {
         SQLiteDatabase db = null;
         try {
             DbHelperLyrics dbHelperLyrics = new DbHelperLyrics(MyApp.getContext());
-            db = dbHelperLyrics.getReadableDatabase();
+            db = dbHelperLyrics.getWritableDatabase();
             dbHelperLyrics.onCreate(db);
 
             String where = DbHelperLyrics.KEY_TITLE + " = '" + track.replace("'", "''") + "'  AND "
@@ -364,17 +364,21 @@ public class OfflineStorageLyrics {
     //clear lyrics given track title and track id (used from saved lyrics screen)
     //id == -1 in case lyrics is saved from tracks other than AB Music offline tracks
     public static boolean clearLyricsFromDB(String track, long id) {
+        if (track == null) {
+            return false;
+        }
 
         SQLiteDatabase db = null;
         try {
             DbHelperLyrics dbHelperLyrics = new DbHelperLyrics(MyApp.getContext());
-            db = dbHelperLyrics.getReadableDatabase();
+            db = dbHelperLyrics.getWritableDatabase();
             dbHelperLyrics.onCreate(db);
 
-            String where = DbHelperLyrics.KEY_TITLE + " = '" + track.replace("'", "''") + "'  AND "
-                    + DbHelperLyrics._ID + " = " + id;
+            String where = DbHelperLyrics.KEY_TITLE + " = ? AND "
+                    + DbHelperLyrics._ID + " = ?";
 
-            int i = db.delete(DbHelperLyrics.TABLE_NAME, where, null);
+            int i = db.delete(DbHelperLyrics.TABLE_NAME, where,
+                    new String[]{track, String.valueOf(id)});
 
             return i >= 1;
         } catch (Exception e) {
@@ -531,12 +535,19 @@ public class OfflineStorageLyrics {
             cursor = db.query(DbHelperLyrics.TABLE_NAME, null, null, null, null, null, null, null);
 
             if (cursor != null && cursor.getCount() != 0) {
+                int idColumn = cursor.getColumnIndex(DbHelperLyrics._ID);
+                int titleColumn = cursor.getColumnIndex(DbHelperLyrics.KEY_TITLE);
+                int lyricsColumn = cursor.getColumnIndex(DbHelperLyrics.LYRICS);
                 for (cursor.moveToFirst(); !cursor.isAfterLast(); cursor.moveToNext()) {
                     Gson gson = new Gson();
-                    int id = cursor.getInt(cursor.getColumnIndex(DbHelperLyrics._ID));
-                    Lyrics lyric = gson.fromJson(cursor.getString(cursor.getColumnIndex(DbHelperLyrics.LYRICS)), Lyrics.class);
+                    long id = cursor.getLong(idColumn);
+                    String dbTitle = titleColumn >= 0 ? cursor.getString(titleColumn) : null;
+                    Lyrics lyric = gson.fromJson(cursor.getString(lyricsColumn), Lyrics.class);
                     if (lyric != null) {
                         lyric.setTrackId(id);
+                        if (dbTitle != null) {
+                            lyric.setOriginalTitle(dbTitle);
+                        }
                         lyrics.add(lyric);
                         Log.d("OfflineStorage", "getAllSavedLyrics: " + lyric.getTrack() + " : " + lyric.getTrackId());
                     }
