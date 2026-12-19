@@ -540,7 +540,10 @@
     <string name="title_search_youtube">Search Youtube</string>
     <string name="title_search_lyrics">Search Lyrics</string>
     <string name="pos_search_lyric">Search</string>
+    <string name="hint_track_title_lyric_search">Track Title</string>
+    <string name="hint_artist_lyric_search">Artist</string>
     <string name="error_empty_title_lyric_search">Enter title</string>
+    <string name="error_empty_artist_lyric_search">Enter artist</string>
     <string name="unknown_artist">unknown</string>
     <string name="notification_channel">channel_01</string>
 
