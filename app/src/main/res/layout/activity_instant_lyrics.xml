@@ -5,9 +5,23 @@
     android:id="@+id/root_view_instant_lyrics"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:card_view="http://schemas.android.com/tools"
-    android:fitsSystemWindows="true"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/blackOverlay">
+        <!-- full screen image view -->
+
+        <ImageView
+            android:id="@+id/full_screen_iv"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="centerCrop"
+            card_view:ignore="ContentDescription" />
+
+    </FrameLayout>
 
     <RelativeLayout android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -15,22 +29,7 @@
         android:layout_alignParentStart="true"
         android:layout_alignParentLeft="true"
         android:theme="@style/AppTheme.AppBarOverlay"
-        ads:layout_behavior="com.music.player.bhandari.m.customViews.MoveUpwardBehavior"
-        android:background="@color/blackOverlay">
-
-        <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="match_parent">
-            <!-- full screen image view -->
-
-            <ImageView
-                android:id="@+id/full_screen_iv"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:scaleType="centerCrop"
-                card_view:ignore="ContentDescription" />
-
-        </FrameLayout>
+        ads:layout_behavior="com.music.player.bhandari.m.customViews.MoveUpwardBehavior">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -66,6 +65,7 @@
                         android:requiresFadingEdge="horizontal|vertical"
                         android:layout_gravity="center"
                         android:id="@+id/dynamic_lyrics_recycler_view"
+                        android:clipToPadding="false"
                         android:layout_width="match_parent"
                         android:layout_height="match_parent">
 

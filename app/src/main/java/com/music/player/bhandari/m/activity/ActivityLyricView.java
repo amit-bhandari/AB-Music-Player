@@ -9,7 +9,6 @@ import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.os.AsyncTask;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -22,7 +21,12 @@ import androidx.annotation.Nullable;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.android.material.snackbar.Snackbar;
 
+import androidx.core.graphics.Insets;
 import androidx.core.view.GestureDetectorCompat;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.appcompat.widget.Toolbar;
@@ -35,8 +39,7 @@ import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.Window;
-import android.view.WindowManager;
+import android.view.ViewGroup;
 import android.view.animation.Animation;
 import android.view.animation.AnimationUtils;
 import android.view.inputmethod.InputMethodManager;
@@ -162,16 +165,77 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
             getSupportActionBar().setDisplayShowHomeEnabled(true);
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            Window window = getWindow();
-            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-        }
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        WindowInsetsControllerCompat insetsController =
+                WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        insetsController.setAppearanceLightStatusBars(false);
+        insetsController.setAppearanceLightNavigationBars(false);
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN) {
-            getWindow().getDecorView().setSystemUiVisibility(
-                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
-        }
+        final ViewGroup.MarginLayoutParams initialToolbarLp =
+                (ViewGroup.MarginLayoutParams) toolbar.getLayoutParams();
+        final int toolbarTopMargin = initialToolbarLp.topMargin;
+        final int toolbarLeftMargin = initialToolbarLp.leftMargin;
+        final int toolbarRightMargin = initialToolbarLp.rightMargin;
+
+        final View lyricViewWrapper = findViewById(R.id.lyric_view_wrapper);
+        final int wrapperPaddingLeft = lyricViewWrapper.getPaddingLeft();
+        final int wrapperPaddingTop = lyricViewWrapper.getPaddingTop();
+        final int wrapperPaddingRight = lyricViewWrapper.getPaddingRight();
+        final int wrapperPaddingBottom = lyricViewWrapper.getPaddingBottom();
+
+        final int recyclerPaddingLeft = recyclerView.getPaddingLeft();
+        final int recyclerPaddingTop = recyclerView.getPaddingTop();
+        final int recyclerPaddingRight = recyclerView.getPaddingRight();
+        final int recyclerPaddingBottom = recyclerView.getPaddingBottom();
+
+        final ViewGroup.MarginLayoutParams initialSaveLyricsLp =
+                (ViewGroup.MarginLayoutParams) saveLyrics.getLayoutParams();
+        final int saveLyricsStartMargin = initialSaveLyricsLp.getMarginStart();
+        final int saveLyricsBottomMargin = initialSaveLyricsLp.bottomMargin;
+
+        final ViewGroup.MarginLayoutParams initialWatchVideoLp =
+                (ViewGroup.MarginLayoutParams) watchVideo.getLayoutParams();
+        final int watchVideoBottomMargin = initialWatchVideoLp.bottomMargin;
+
+        ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, windowInsets) -> {
+            Insets bars = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+
+            ViewGroup.MarginLayoutParams toolbarLp =
+                    (ViewGroup.MarginLayoutParams) toolbar.getLayoutParams();
+            toolbarLp.topMargin = toolbarTopMargin + bars.top;
+            toolbarLp.leftMargin = toolbarLeftMargin + bars.left;
+            toolbarLp.rightMargin = toolbarRightMargin + bars.right;
+            toolbar.setLayoutParams(toolbarLp);
+
+            lyricViewWrapper.setPadding(
+                    wrapperPaddingLeft + bars.left,
+                    wrapperPaddingTop,
+                    wrapperPaddingRight + bars.right,
+                    wrapperPaddingBottom);
+
+            recyclerView.setPadding(
+                    recyclerPaddingLeft,
+                    recyclerPaddingTop,
+                    recyclerPaddingRight,
+                    recyclerPaddingBottom + bars.bottom);
+
+            boolean isRtl = v.getResources().getConfiguration().getLayoutDirection()
+                    == View.LAYOUT_DIRECTION_RTL;
+            int startInset = isRtl ? bars.right : bars.left;
+            ViewGroup.MarginLayoutParams saveLyricsLp =
+                    (ViewGroup.MarginLayoutParams) saveLyrics.getLayoutParams();
+            saveLyricsLp.setMarginStart(saveLyricsStartMargin + startInset);
+            saveLyricsLp.bottomMargin = saveLyricsBottomMargin + bars.bottom;
+            saveLyrics.setLayoutParams(saveLyricsLp);
+
+            ViewGroup.MarginLayoutParams watchVideoLp =
+                    (ViewGroup.MarginLayoutParams) watchVideo.getLayoutParams();
+            watchVideoLp.bottomMargin = watchVideoBottomMargin + bars.bottom;
+            watchVideo.setLayoutParams(watchVideoLp);
+
+            return windowInsets;
+        });
 
         handler = new Handler(Looper.getMainLooper());
 
