@@ -47,6 +47,7 @@ class ActivitySavedLyrics : AppCompatActivity() {
     val adapter = SavedLyricsAdapter()
     var artistImageUrls: HashMap<String, String> = hashMapOf()
     val handler = Handler(Looper.getMainLooper())
+    private val dbExecutor = Executors.newSingleThreadExecutor()
     lateinit var binding: ActivitySavedLyricsBinding
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -85,11 +86,16 @@ class ActivitySavedLyrics : AppCompatActivity() {
 
         imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
 
-        Executors.newSingleThreadExecutor().execute {
+        dbExecutor.execute {
             //load urls and lyrics in thread and update UI later
-            artistImageUrls = OfflineStorageArtistBio.getArtistImageUrls()
-            adapter.setLyrics(OfflineStorageLyrics.getAllSavedLyrics())
+            val loadedImageUrls = OfflineStorageArtistBio.getArtistImageUrls()
+            val loadedLyrics = OfflineStorageLyrics.getAllSavedLyrics()
             handler.post {
+                if (isFinishing || isDestroyed) {
+                    return@post
+                }
+                artistImageUrls = loadedImageUrls
+                adapter.setLyrics(loadedLyrics)
                 binding.progressBarSavedLyrics.visibility = View.GONE
                 if (adapter.isEmpty()) {
                     binding.emptyLyrics.visibility = View.VISIBLE
@@ -106,6 +112,12 @@ class ActivitySavedLyrics : AppCompatActivity() {
                 overridePendingTransition(android.R.anim.slide_in_left, android.R.anim.slide_out_right)
             }
         })
+    }
+
+    override fun onDestroy() {
+        dbExecutor.shutdown()
+        handler.removeCallbacksAndMessages(null)
+        super.onDestroy()
     }
 
     override fun onCreateOptionsMenu(menu: Menu?): Boolean {
@@ -217,7 +229,6 @@ class ActivitySavedLyrics : AppCompatActivity() {
         override fun onBindViewHolder(holder: MyViewHolder, position: Int) {
             holder.binding.trackInfo.text = lyrics[position].track
             holder.binding.playCount.text = lyrics[position].artist
-            holder.binding.delete.isEnabled = true
             Glide.with(this@ActivitySavedLyrics)
                 .load(artistImageUrls[lyrics[position].originalArtist])
                 .asBitmap()
@@ -235,6 +246,8 @@ class ActivitySavedLyrics : AppCompatActivity() {
 
         private var lyrics: MutableList<Lyrics> = mutableListOf()
         private var copyLyrics: MutableList<Lyrics> = mutableListOf()
+        private val deletingLyrics: MutableSet<Lyrics> =
+            Collections.newSetFromMap(IdentityHashMap<Lyrics, Boolean>())
 
         fun setLyrics(lyrics: MutableList<Lyrics>) {
             this.lyrics = lyrics
@@ -268,13 +281,20 @@ class ActivitySavedLyrics : AppCompatActivity() {
 
             init {
                 binding.root.setOnClickListener(this)
+                binding.delete.setOnClickListener(this)
             }
 
             override fun onClick(v: View?) {
                 val position =
-                    adapterPosition  //adapter position changes sometimes in between, don't know why
+                    bindingAdapterPosition  //adapter position changes sometimes in between, don't know why
+                if (position == RecyclerView.NO_POSITION || position !in lyrics.indices) {
+                    return
+                }
                 when (v?.id) {
                     R.id.root_view_item_saved_lyrics -> {
+                        if (lyrics[position] in deletingLyrics) {
+                            return
+                        }
                         val intent = Intent(this@ActivitySavedLyrics, ActivityLyricView::class.java)
                         intent.putExtra("track_title", lyrics[position].originalTrack)
                         intent.putExtra("artist", lyrics[position].originalArtist)
@@ -284,26 +304,49 @@ class ActivitySavedLyrics : AppCompatActivity() {
                     }
 
                     R.id.delete -> {
-                        v.isEnabled = false  //to prevent double clicks
-                        if (OfflineStorageLyrics.clearLyricsFromDB(
-                                lyrics[position].originalTrack,
-                                lyrics[position].trackId
+                        if (dbExecutor.isShutdown) {
+                            return
+                        }
+                        val targetLyric = lyrics[position]
+                        if (!deletingLyrics.add(targetLyric)) {
+                            return
+                        }
+                        dbExecutor.execute {
+                            val deleted = OfflineStorageLyrics.clearLyricsFromDB(
+                                targetLyric.originalTrack,
+                                targetLyric.trackId
                             )
-                        ) {
-                            Snackbar.make(
-                                v,
-                                getString(R.string.lyrics_removed),
-                                Snackbar.LENGTH_SHORT
-                            ).show()
-                            lyrics.removeAt(position)
-                            notifyItemRemoved(position)
-                        } else {
-                            v.isEnabled = true //enable click again
-                            Snackbar.make(
-                                v,
-                                getString(R.string.error_removing),
-                                Snackbar.LENGTH_SHORT
-                            ).show()
+                            handler.post {
+                                deletingLyrics.remove(targetLyric)
+                                if (isFinishing || isDestroyed) {
+                                    return@post
+                                }
+                                if (deleted) {
+                                    Snackbar.make(
+                                        this@ActivitySavedLyrics.binding.root,
+                                        getString(R.string.lyrics_removed),
+                                        Snackbar.LENGTH_SHORT
+                                    ).show()
+                                    copyLyrics.removeAll { it === targetLyric }
+                                    val currentIndex = lyrics.indexOfFirst { it === targetLyric }
+                                    if (currentIndex >= 0) {
+                                        lyrics.removeAt(currentIndex)
+                                        notifyItemRemoved(currentIndex)
+                                    }
+                                    if (copyLyrics.isEmpty()) {
+                                        this@ActivitySavedLyrics.binding.emptyLyrics.visibility =
+                                            View.VISIBLE
+                                        this@ActivitySavedLyrics.binding.recyclerViewSavedLyrics.visibility =
+                                            View.GONE
+                                    }
+                                } else {
+                                    Snackbar.make(
+                                        this@ActivitySavedLyrics.binding.root,
+                                        getString(R.string.error_removing),
+                                        Snackbar.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
                         }
                     }
                 }
