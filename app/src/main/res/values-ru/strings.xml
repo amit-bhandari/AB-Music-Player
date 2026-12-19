@@ -210,7 +210,6 @@
     <string name="main_act_whats_new_title">Что нового</string>
     <string name="lyric_art_info_title">Давайте начнем!</string>
     <string name="lyric_art_info_button_p">Получить!</string>
-    <string name="lyric_art_info_title_button_neg">Не показывать больше</string>
     <string name="main_act_rate_us">Любите AB музыку? Пожалуйста, потратьте время, чтобы оценить его на магазине.</string>
     <string name="about_us_support_dev_title">Поддержать разработчика</string>
     <string name="lyric_art_info_content">Сдвиньте вправо для показа биографии исполнителя и влево - для показа текста песни</string>
@@ -243,7 +242,10 @@
     <string name="equ_reset_toast">Эквалайзер успешно сброшен</string>
     <string name="title_save_preset">Сохранить настройки</string>
     <string name="title_search_lyrics">Посик текстов</string>
+    <string name="hint_track_title_lyric_search">Название трека</string>
+    <string name="hint_artist_lyric_search">Исполнитель</string>
     <string name="error_empty_title_lyric_search">Ввести название</string>
+    <string name="error_empty_artist_lyric_search">Ввести исполнителя</string>
     <string name="unknown_artist">неизвестн.</string>
     <string name="invite_text">Отправьте приглашение своему другу для установки плеера</string>
     <string name="invite_friends_title">Приглашенные друзья</string>

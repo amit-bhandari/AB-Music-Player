@@ -33,6 +33,7 @@ import com.music.player.bhandari.m.adapter.PlaylistLibraryAdapter;
 
 public class FragmentPlaylistLibrary extends Fragment {
     private PlaylistLibraryAdapter playlistAdapter;
+    private boolean skipNextResumeRefresh = false;
 
     public FragmentPlaylistLibrary() {
 
@@ -51,12 +52,23 @@ public class FragmentPlaylistLibrary extends Fragment {
 
         RecyclerView mRecyclerViewPlaylist = layout.findViewById(R.id.recyclerViewSystemPlaylist);
         playlistAdapter = new PlaylistLibraryAdapter(getContext());
+        skipNextResumeRefresh = true;
 
         mRecyclerViewPlaylist.setAdapter(playlistAdapter);
         mRecyclerViewPlaylist.setLayoutManager(new FragmentPlaylistLibrary.WrapContentLinearLayoutManager(getContext()));
         mRecyclerViewPlaylist.setNestedScrollingEnabled(false);
 
         return layout;
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (skipNextResumeRefresh) {
+            skipNextResumeRefresh = false;
+            return;
+        }
+        refreshPlaylistList();
     }
 
     public void refreshPlaylistList() {

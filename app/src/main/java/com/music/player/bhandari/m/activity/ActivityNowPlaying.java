@@ -548,8 +548,7 @@ public class ActivityNowPlaying extends AppCompatActivity implements
         MaterialDialog dialog = new MyDialogBuilder(this)
                 .title(getString(R.string.lyric_art_info_title))
                 .content(getString(R.string.lyric_art_info_content))
-                .positiveText(getString(R.string.lyric_art_info_title_button_neg))
-                .negativeText(getString(R.string.lyric_art_info_button_p))
+                .positiveText(getString(R.string.lyric_art_info_button_p))
                 .onPositive(new MaterialDialog.SingleButtonCallback() {
                     @Override
                     public void onClick(@NonNull MaterialDialog dialog, @NonNull DialogAction which) {
