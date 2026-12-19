@@ -272,6 +272,7 @@
                 android:layout_below="@+id/play_queue_title"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
+                android:clipToPadding="false"
                 />
 
         </RelativeLayout>

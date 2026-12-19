@@ -19,7 +19,6 @@
     <string name="tracks">\u0020tracks</string>
     <string name="albums">\u0020albums</string>
     <string name="create_playlist">Create new playlist</string>
-    <string name="enable_now">Enable Now</string>
     <!-- Main Library activity     -->
 
     <!-- tabs -->
@@ -79,7 +78,6 @@
     <string name="action_refresh_library">Refresh Library</string>
     <string name="action_save">Save</string>
     <string name="action_share">Share</string>
-    <string name="action_sync_problem">Sync problem?</string>
     <string name="action_reload">Reload</string>
     <string name="action_call_for_help">Call for help *new*</string>
 
@@ -189,9 +187,7 @@
     <string name="error_adding_song_to_q">Error adding song to queue</string>
     <string name="timer_over">Timer Over</string>
 
-    <string name="error_saving_instant_lyrics">Error saving lyrics!</string>
-    <string name="instant_lyric_saved">Lyrics saved</string>
-    <string name="instant_lyric_already_saved">Lyrics already saved!</string>
+    <string name="error_saving_lyrics">Error saving lyrics!</string>
 
     <string name="first_launch_lyric_card_no_internet">Internet is needed for loading images for cards. Images will be downloaded once and will be cached for later use.</string>
     <string name="first_launch_lyric_card">First launch might take a while for loading images from our servers. Subsequent launches should work lightning fast!</string>
@@ -294,17 +290,6 @@
     <string name="write_setting_perm_title">Permission Required</string>
     <string name="write_setting_perm_content">Please provide write setting permission for application to change Ringtone</string>
 
-    <string name="lyric_sync_error_title">Lyrics not in Sync?</string>
-    <string name="lyric_sync_error_content">Apologies for the inconvenience! \n\n
-                Fetching music information from other music players is tricky business and most of the times
-                they will not broadcast current music progress information (either intentionally or because of sloppy developers
-                like me!) \n\n
-                So what AB Music does is that it stores the time at which music was started and accordingly try to sync lyrics with it.
-                If while playback, you choose to pause or seek the music track in other player, AB Music loses track of time and thus
-                lyrics may go out of sync. \n\n
-                Unfortunately this is how Android works!
-        </string>
-
     <string name="title_how_to_add">How to Add</string>
     <string name="content_how_to_add">To exclude folder from library, go to Folders section in Main library and select \'Exclude from Library\' option from
                     pop up menu for particular folder.</string>
@@ -358,10 +343,6 @@
     <string name="turn_off">Turn Off</string>
     <string name="notifications_title">Push Notifications</string>
     <string name="notification_content">Enabling this will allow AB Music to show notifications about new features and offers!</string>
-    <string name="instant_lyrics_title">Instant Lyrics</string>
-    <string name="instant_lyrics_content">Enabling this allows AB Music to fetch Lyrics whenever Music starts playing in your device,
-            no matter in which application. Whenever you play music in your device, notification will be displayed for fetching lyrics.
-            Most major online music players are supported. If it doesn\'t work well with the music player you use, let me know. Turn on now to get Instant Lyrics.</string>
 
     <string name="free_ad_removal_dialog_title">Remove Ads for Free</string>
     <string name="free_ad_removal_dialog_cont"> \u0020 Your ads will be removed for free after clicking button below, but make sure to return the favour and follow and shout out for
@@ -499,7 +480,6 @@
     <string name="title_find_me_on_instagram">Connect</string>
     <string name="title_contribute">Contribute</string>
     <string name="title_remove_ads_for_free">Remove Ads for Free</string>
-    <string name="title_instant_lyric">Instant Lyrics</string>
     <string name="title_ui">User Interface</string>
     <string name="title_theme_category">AB Music theme</string>
     <string name="title_lock_screen_album_Art">Lock Screen Album Art</string>
@@ -521,14 +501,6 @@
 
 
     <string name="whats_new">• Fixed equalizer reverb presets not having an audible effect during playback!\n\n• Fixed back gesture exiting the app immediately instead of going back or asking to press again!</string>
-
-    <!-- Request notification access-->
-    <string name="instant_lyrics">Instant Lyrics</string>
-    <string name="instant_lyrics_text">Now fetch lyrics instantly as you play music on your device
-        (All major applications supported including Saavn, Gaana, Google Play and Spotify) </string>
-    <string name="instant_lyrics_request">For AB Music to work with all apps, some settings needs to be changed! </string>
-    <string name="instant_lyrics_skip_this">Skip this >>></string>
-    <string name="instant_lyrics_never_ask">Never ask again!</string>
 
     <!-- Equalizer things -->
     <string name="preset_none">None</string>
@@ -801,8 +773,6 @@
     <string name="pref_text_font">text_font</string>
     <string name="pref_first_install">first_install</string>
     <string name="pref_exit_now_playing_at">pref_exit_now_playing_at</string>
-    <string name="pref_never_ask_notitication_permission">pref_n_a_n_p</string>
-    <string name="pref_instant_lyric">pref_instant_lyric</string>
     <string name="pref_excluded_folders">pref_excluded_folders</string>
     <string name="pref_reward_points">pref_reward_points</string>
     <string name="pref_album_sort_by">a_sort_by</string>
@@ -879,7 +849,6 @@
 
     <string name="donate_beer_box">donate_beer_box</string>
 
-    <!--used for instant lyrics now -->
     <string name="remove_ads">remove_ads</string>
     <string name="share_app">https://play.google.com/store/apps/details?id=com.bhandari.music</string>
 

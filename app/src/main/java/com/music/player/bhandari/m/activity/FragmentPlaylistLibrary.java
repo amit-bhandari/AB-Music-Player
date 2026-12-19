@@ -13,7 +13,6 @@ import android.view.View;
 import android.view.ViewGroup;
 
 import com.music.player.bhandari.m.R;
-import com.music.player.bhandari.m.UIElementHelper.BottomOffsetDecoration;
 import com.music.player.bhandari.m.adapter.PlaylistLibraryAdapter;
 
 /**
@@ -55,10 +54,7 @@ public class FragmentPlaylistLibrary extends Fragment {
 
         mRecyclerViewPlaylist.setAdapter(playlistAdapter);
         mRecyclerViewPlaylist.setLayoutManager(new FragmentPlaylistLibrary.WrapContentLinearLayoutManager(getContext()));
-
-        float offsetPx = getResources().getDimension(R.dimen.bottom_offset_dp);
-        BottomOffsetDecoration bottomOffsetDecoration = new BottomOffsetDecoration((int) offsetPx);
-        mRecyclerViewPlaylist.addItemDecoration(bottomOffsetDecoration);
+        mRecyclerViewPlaylist.setNestedScrollingEnabled(false);
 
         return layout;
     }

@@ -1278,9 +1278,6 @@ public class ActivityMain extends AppCompatActivity
                         return;
                     }
                     String artistName = artist.getText().toString().trim();
-                    if (artistName.isEmpty()) {
-                        artistName = getString(R.string.unknown_artist);
-                    }
                     submitted[0] = true;
                     d.getActionButton(DialogAction.POSITIVE).setEnabled(false);
                     progressBar.setVisibility(View.VISIBLE);

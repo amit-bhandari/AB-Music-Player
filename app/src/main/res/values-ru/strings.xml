@@ -15,7 +15,6 @@
     <string name="tracks">" трек(ов)"</string>
     <string name="albums">" альбом(ов)"</string>
     <string name="create_playlist">Добавить нов. плейлист</string>
-    <string name="enable_now">Вкл. сейчас</string>
     <string name="tab_album">Альбомы</string>
     <string name="tab_track">Треки</string>
     <string name="tab_artist">Артисты</string>
@@ -80,7 +79,6 @@
     <string name="action_add_to_q">Добавить в очередь</string>
     <string name="action_set_as_ringtone">Установить в кач. рингтона</string>
     <string name="action_refresh_library">Обновить библиотеку</string>
-    <string name="action_sync_problem">Проблема с синхронизацией?</string>
     <string name="action_terms_of_use">Правила использования</string>
     <string name="action_feedback">Оставить отзыв/предл.</string>
     <string name="action_support_dev">Поддержать разраб.</string>
@@ -179,9 +177,7 @@
     <string name="error_playing_track">Что-то не так!</string>
     <string name="error_adding_song_to_q">Ошибка при добавлении песни в очередь</string>
     <string name="timer_over">Таймер сработал</string>
-    <string name="error_saving_instant_lyrics">Ошибка сохранения текста!</string>
-    <string name="instant_lyric_saved">Текст песни сохранен</string>
-    <string name="instant_lyric_already_saved">Текст песни уже сохранен!</string>
+    <string name="error_saving_lyrics">Ошибка сохранения текста!</string>
     <string name="main_act_new_ver_info_neg">Поделиться словом</string>
     <string name="dialog_add_lyric_hint">Скопируйте текст песни %s из интернета и вставьте сюда</string>
     <string name="main_act_sign_in_content">Войдите в Google, чтобы получить 1000 баллов! Это не займет больше 10 секунд.</string>
@@ -242,7 +238,6 @@
     <string name="title_tag_editor">Редактор тегов</string>
     <string name="title_rescan_lib">Повторно сканировать медиатеку</string>
     <string name="title_hide_short_clips">Скрыть треки короче чем</string>
-    <string name="instant_lyrics_never_ask">Больше не справшивать!</string>
     <string name="preset_none">Нет</string>
     <string name="title_continous_playback">Непрерывное воспроизведение</string>
     <string name="equ_reset_toast">Эквалайзер успешно сброшен</string>
@@ -268,7 +263,6 @@
     <string name="touch_art">Коснитесь для смены изобр. альбома</string>
     <string name="lyrics_disclaimer_title_neg">Несогл.</string>
     <string name="lyrics_disclaimer_title">Предупреждение</string>
-    <string name="instant_lyrics_title">Текст песни</string>
     <string name="free_ad_removal_dialog_title">Удал. рекл. беспл.</string>
     <string name="free_ad_removal_dialog_pos">Удал. рекл. беспл.</string>
     <string name="free_ad_removal_dialog_neg">Удалить платно</string>
@@ -290,15 +284,10 @@
     <string name="title_hide_lock_button">Не показывать кнопку блокировки музыки</string>
     <string name="notif_minutes_to_sleep">"  минут до остановки"</string>
     <string name="title_ui">Интерфейс пользователя</string>
-    <string name="title_instant_lyric">Тексты песен</string>
     <string name="title_album_lib_view">Вид библиотеки альбомов</string>
     <string name="permission_details_title">Требуются разрешения</string>
     <string name="permission_details_pos">Разрешить</string>
     <string name="permission_details_content">Для правильной работы AB плеера необходимы следующие разрешения.    * Доступ к телефону: для управления воспроизведением во время звонков    * Доступ к хранилищу: для чтения треков на карте SD    * Запись Аудио (необязательно): для отображения анимации при проигрывании треков</string>
-    <string name="instant_lyrics">Тексты песен</string>
-    <string name="instant_lyrics_text">Теперь тексты песен получаются практически мгновенно, пока вы слушаете музыку на вашем устройстве (поддерживаются Saavn, Gaana, Google Play и Spotify)</string>
-    <string name="instant_lyrics_skip_this">Пока пропустить >>></string>
-    <string name="instant_lyrics_request">Для работы AB Music со всеми приложениями необходимо изменить некоторые настройки!</string>
     <string name="title_text_font">Шрифт</string>
     <string name="title_misc">Прочее</string>
     <string name="title_data_Saver">Сохранение данных</string>

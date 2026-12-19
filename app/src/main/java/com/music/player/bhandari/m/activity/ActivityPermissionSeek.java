@@ -28,7 +28,6 @@ import com.music.player.bhandari.m.R;
 import com.music.player.bhandari.m.UIElementHelper.MyDialogBuilder;
 import com.music.player.bhandari.m.fcm.CountryInfo;
 import com.music.player.bhandari.m.model.Constants;
-import com.music.player.bhandari.m.service.NotificationListenerService;
 import com.music.player.bhandari.m.service.PlayerService;
 
 import io.github.inflationx.viewpump.ViewPumpContextWrapper;
@@ -73,13 +72,7 @@ public class ActivityPermissionSeek extends AppCompatActivity {
             keepSplashOnScreen = false;
             Log.v(Constants.TAG, "LAUNCH MAIN ACTIVITY");
 
-            Intent nextIntent;
-            if (!MyApp.getPref().getBoolean(getString(R.string.pref_never_ask_notitication_permission), false) && !NotificationListenerService.isListeningAuthorized(ActivityPermissionSeek.this)) {
-                nextIntent = new Intent(ActivityPermissionSeek.this, ActivityRequestNotificationAccess.class);
-            } else {
-                //startActivity(new Intent(ActivityPermissionSeek.this, ActivityLyricCard.class).putExtra("lyric", "Wow"));
-                nextIntent = new Intent(ActivityPermissionSeek.this, ActivityMain.class);
-            }
+            Intent nextIntent = new Intent(ActivityPermissionSeek.this, ActivityMain.class);
             Intent launchIntent = getIntent();
             if (launchIntent != null) {
                 if (launchIntent.getBooleanExtra("search_lyric_on_launch", false)) {
@@ -225,13 +218,11 @@ public class ActivityPermissionSeek extends AppCompatActivity {
                         NotificationManager.IMPORTANCE_LOW);
                 channel.setSound(null, null);
 
-                NotificationChannel channel2 = new NotificationChannel("channel_02",
-                        "Instant Lyrics",
-                        NotificationManager.IMPORTANCE_LOW);
-                channel.setSound(null, null);
-
-                ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).createNotificationChannel(channel);
-                ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).createNotificationChannel(channel2);
+                NotificationManager notificationManager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                if (notificationManager != null) {
+                    notificationManager.createNotificationChannel(channel);
+                    notificationManager.deleteNotificationChannel("channel_02");
+                }
             }
         } catch (Exception ignored) {
         }

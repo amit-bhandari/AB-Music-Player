@@ -171,7 +171,7 @@ public class ViewLyrics {
             throws IOException, NoSuchAlgorithmException, SAXException, ParserConfigurationException {
 
 
-        Log.d("ActivityInstantLyric", "onLyricsDownloaded: in view lyric thread now");
+        Log.d("ViewLyrics", "onLyricsDownloaded: in view lyric thread now");
 
         final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -212,7 +212,7 @@ public class ViewLyrics {
             Log.v("ViewLyrics", "Lyrics " + i + " : " + results.get(i).getURL());
         }
 
-        Log.d("ActivityInstantLyric", "onLyricsDownloaded: found lyrics count " + results.size());
+        Log.d("ViewLyrics", "onLyricsDownloaded: found lyrics count " + results.size());
 
         //show dialog with available options
         final ArrayList<String> resultTrackTitles = new ArrayList<>();
@@ -235,7 +235,7 @@ public class ViewLyrics {
                             @Override
                             public void onSelection(MaterialDialog dialog, View view, final int which, CharSequence text) {
 
-                                Log.d("ActivityInstantLyric", "onLyricsDownloaded: clicked on " + text);
+                                Log.d("ViewLyrics", "onLyricsDownloaded: clicked on " + text);
 
                                 Executors.newSingleThreadExecutor().execute(new Runnable() {
                                     @Override
@@ -262,7 +262,7 @@ public class ViewLyrics {
                                         }
                                         String output = "";
 
-                                        Log.d("ActivityInstantLyric", "onLyricsDownloaded: lyrics type " + (url.endsWith("lrc") ? "lrc" : "txt"));
+                                        Log.d("ViewLyrics", "onLyricsDownloaded: lyrics type " + (url.endsWith("lrc") ? "lrc" : "txt"));
 
                                         if (url.endsWith("txt") /*|| artistDistance > 6 || titleDistance > 6*/) {
                                             for (String line : arr) {
@@ -289,7 +289,7 @@ public class ViewLyrics {
                                             OfflineStorageLyrics.putLyricsInDB(result, item);
                                         }
 
-                                        //if from instant lyric activity, delete current lyrics from cache
+                                        //delete current lyrics from cache so newly selected lyrics take effect
                                         if (result.getFlag() == POSITIVE_RESULT) {
                                             OfflineStorageLyrics.clearLyricsFromCache(result);
                                         }
