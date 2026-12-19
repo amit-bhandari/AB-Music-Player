@@ -174,8 +174,9 @@ public class Constants {
     }
 
     public interface EXIT_NOW_PLAYING_AT {
-        int DISC_FRAG = 0;
-        int LYRICS_FRAG = 1;
+        int ARTIST_FRAG = 0;
+        int DISC_FRAG = 1;
+        int LYRICS_FRAG = 2;
     }
 
     public interface FIRST_TIME_INFO {

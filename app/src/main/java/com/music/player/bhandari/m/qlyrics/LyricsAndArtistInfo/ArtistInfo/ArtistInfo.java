@@ -28,6 +28,7 @@ public class ArtistInfo implements Serializable, Parcelable {
     private String artistContent = "";
     private String imageUrl = "";
     private String artistUrl = "";
+    private String bioSource = "";
     private int flag = NEGATIVE;
     public static int POSITIVE = 0;
     public static int NEGATIVE = 1;
@@ -42,6 +43,10 @@ public class ArtistInfo implements Serializable, Parcelable {
         artistContent = in.readString();
         imageUrl = in.readString();
         artistUrl = in.readString();
+        bioSource = in.readString();
+        if (bioSource == null) {
+            bioSource = "";
+        }
         flag = in.readInt();
     }
 
@@ -52,6 +57,7 @@ public class ArtistInfo implements Serializable, Parcelable {
         dest.writeString(artistContent);
         dest.writeString(imageUrl);
         dest.writeString(artistUrl);
+        dest.writeString(bioSource != null ? bioSource : "");
         dest.writeInt(flag);
     }
 
@@ -94,6 +100,14 @@ public class ArtistInfo implements Serializable, Parcelable {
 
     public void setArtistUrl(String artistUrl) {
         this.artistUrl = artistUrl;
+    }
+
+    public String getBioSource() {
+        return bioSource != null ? bioSource : "";
+    }
+
+    public void setBioSource(String bioSource) {
+        this.bioSource = bioSource != null ? bioSource : "";
     }
 
     public interface Callback {

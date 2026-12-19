@@ -25,6 +25,7 @@ import com.music.player.bhandari.m.adapter.MainLibraryAdapter;
 import com.music.player.bhandari.m.model.Constants;
 import com.music.player.bhandari.m.model.MusicLibrary;
 import com.music.player.bhandari.m.MyApp;
+import com.music.player.bhandari.m.utils.UtilityFun;
 
 import java.util.ArrayList;
 
@@ -50,12 +51,25 @@ public class FragmentLibrary extends Fragment implements
     private MainLibraryAdapter cursoradapter;
     private RecyclerView mRecyclerView;
     private BroadcastReceiver mRefreshLibraryReceiver;
+    private int lastArtistUrlsVersion = -1;
+    private boolean lastDataSaverEnabled = false;
+    private boolean lastConnectedToInternet = true;
 
     public FragmentLibrary() {
     }
 
     public int getStatus() {
         return status;
+    }
+
+    public void onArtistImageUpdatedByAdapter() {
+        lastArtistUrlsVersion = MusicLibrary.getInstance().getArtistUrlsVersion();
+    }
+
+    private void recordArtistTabState() {
+        lastArtistUrlsVersion = MusicLibrary.getInstance().getArtistUrlsVersion();
+        lastDataSaverEnabled = MyApp.getPref().getBoolean(getString(R.string.pref_data_saver), false);
+        lastConnectedToInternet = UtilityFun.isConnectedToInternet();
     }
 
     @Override
@@ -71,6 +85,9 @@ public class FragmentLibrary extends Fragment implements
                 Log.v("FragmentLibrary", "Items found art= " + MusicLibrary.getInstance().getDataItemsArtist().size());
                 Log.v("FragmentLibrary", "Items found alb= " + MusicLibrary.getInstance().getDataItemsForAlbums().size());
                 Log.v("FragmentLibrary", "Items found genr= " + MusicLibrary.getInstance().getDataItemsForGenres().size());
+                if (cursoradapter != null) {
+                    cursoradapter.clear();
+                }
                 switch (status) {
                     case Constants.FRAGMENT_STATUS.TITLE_FRAGMENT:
                         cursoradapter = new MainLibraryAdapter(FragmentLibrary.this, getContext()
@@ -79,6 +96,7 @@ public class FragmentLibrary extends Fragment implements
                         break;
 
                     case Constants.FRAGMENT_STATUS.ARTIST_FRAGMENT:
+                        recordArtistTabState();
                         cursoradapter = new MainLibraryAdapter(FragmentLibrary.this, getContext()
                                 , MusicLibrary.getInstance().getDataItemsArtist());
                         cursoradapter.sort(MyApp.getPref().getInt(getString(R.string.pref_artist_sort_by), Constants.SORT_BY.NAME));
@@ -106,8 +124,10 @@ public class FragmentLibrary extends Fragment implements
 
     @Override
     public void onDestroy() {
-        if (cursoradapter != null)
+        if (cursoradapter != null) {
             cursoradapter.clear();
+            cursoradapter = null;
+        }
         super.onDestroy();
     }
 
@@ -115,6 +135,10 @@ public class FragmentLibrary extends Fragment implements
     public void onDestroyView() {
         super.onDestroyView();
         mRecyclerView.setAdapter(null);
+        if (cursoradapter != null) {
+            cursoradapter.clear();
+            cursoradapter = null;
+        }
     }
 
     public void filter(String s) {
@@ -134,6 +158,24 @@ public class FragmentLibrary extends Fragment implements
         super.onResume();
         LocalBroadcastManager.getInstance(getContext()).registerReceiver(mRefreshLibraryReceiver
                 , new IntentFilter(Constants.ACTION.REFRESH_LIB));
+        if (status == Constants.FRAGMENT_STATUS.ARTIST_FRAGMENT && cursoradapter != null) {
+            boolean shouldRebindPaused = cursoradapter.resumeArtistImageFetching();
+            int currentVersion = MusicLibrary.getInstance().getArtistUrlsVersion();
+            boolean currentDataSaver = MyApp.getPref().getBoolean(getString(R.string.pref_data_saver), false);
+            boolean currentlyConnected = UtilityFun.isConnectedToInternet();
+
+            boolean versionChanged = currentVersion != lastArtistUrlsVersion;
+            boolean dataSaverChanged = currentDataSaver != lastDataSaverEnabled;
+            boolean becameOnline = !lastConnectedToInternet && currentlyConnected;
+
+            lastArtistUrlsVersion = currentVersion;
+            lastDataSaverEnabled = currentDataSaver;
+            lastConnectedToInternet = currentlyConnected;
+
+            if (shouldRebindPaused || versionChanged || dataSaverChanged || becameOnline) {
+                cursoradapter.notifyDataSetChanged();
+            }
+        }
     }
 
     @Override
@@ -145,6 +187,14 @@ public class FragmentLibrary extends Fragment implements
     public void onPause() {
         super.onPause();
         LocalBroadcastManager.getInstance(getContext()).unregisterReceiver(mRefreshLibraryReceiver);
+        if (status == Constants.FRAGMENT_STATUS.ARTIST_FRAGMENT) {
+            if (!UtilityFun.isConnectedToInternet()) {
+                lastConnectedToInternet = false;
+            }
+            if (cursoradapter != null) {
+                cursoradapter.pauseArtistImageFetching();
+            }
+        }
     }
 
     @Override
@@ -193,6 +243,9 @@ public class FragmentLibrary extends Fragment implements
 
     public void initializeAdapter(int status) {
         Log.d("FragmentLibrary", "initializeAdapter: ");
+        if (cursoradapter != null) {
+            cursoradapter.clear();
+        }
         switch (status) {
             case Constants.FRAGMENT_STATUS.TITLE_FRAGMENT:
                 cursoradapter = new MainLibraryAdapter(FragmentLibrary.this, getContext()
@@ -201,6 +254,7 @@ public class FragmentLibrary extends Fragment implements
                 break;
 
             case Constants.FRAGMENT_STATUS.ARTIST_FRAGMENT:
+                recordArtistTabState();
                 cursoradapter = new MainLibraryAdapter(FragmentLibrary.this, getContext()
                         , MusicLibrary.getInstance().getDataItemsArtist());
                 cursoradapter.sort(MyApp.getPref().getInt(getString(R.string.pref_artist_sort_by), Constants.SORT_BY.NAME));

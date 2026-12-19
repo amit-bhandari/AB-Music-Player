@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 
 import androidx.annotation.NonNull;
@@ -49,16 +50,23 @@ import com.music.player.bhandari.m.model.Constants;
 import com.music.player.bhandari.m.model.TrackItem;
 import com.music.player.bhandari.m.model.dataItem;
 import com.music.player.bhandari.m.model.MusicLibrary;
+import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.ArtistInfo.ArtistInfo;
+import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.offlineStorage.OfflineStorageArtistBio;
+import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.tasks.DownloadArtInfoThread;
 import com.music.player.bhandari.m.service.PlayerService;
 import com.music.player.bhandari.m.MyApp;
 import com.music.player.bhandari.m.utils.UtilityFun;
 import com.simplecityapps.recyclerview_fastscroll.views.FastScrollRecyclerView;
 
 import java.io.File;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.Executors;
 
 /**
@@ -100,7 +108,31 @@ public class MainLibraryAdapter extends RecyclerView.Adapter<MainLibraryAdapter.
     private Drawable batmanDrawable;
     private View viewParent;
 
+    private static final long ARTIST_IMAGE_FETCH_DELAY_MS = 1200L;
+    private static final int MAX_PENDING_ARTIST_FETCH_QUEUE = 25;
+
+    private static final class ArtistFetchRequest {
+        final String artistName;
+        final String trimmedArtist;
+        final long artistId;
+
+        ArtistFetchRequest(String artistName, String trimmedArtist, long artistId) {
+            this.artistName = artistName;
+            this.trimmedArtist = trimmedArtist;
+            this.artistId = artistId;
+        }
+    }
+
     private SparseBooleanArray selectedItems;
+    private final Object artistQueueLock = new Object();
+    private ArrayDeque<ArtistFetchRequest> pendingArtistQueue;
+    private Set<String> queuedArtists;
+    private Set<String> attemptedArtists;
+    private Thread artistImageWorkerThread;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private volatile boolean isCleared = false;
+    private volatile boolean isPaused = false;
+    private boolean hadDroppedPausedRequests = false;
 
     public MainLibraryAdapter(final FragmentLibrary fl, final Context context, ArrayList<dataItem> data) {
         this.context = context;
@@ -119,6 +151,11 @@ public class MainLibraryAdapter extends RecyclerView.Adapter<MainLibraryAdapter.
             case 1:
                 batmanDrawable = UtilityFun.getDefaultAlbumArtDrawable();
                 break;
+        }
+        if (fl != null && fl.getStatus() == Constants.FRAGMENT_STATUS.ARTIST_FRAGMENT) {
+            pendingArtistQueue = new ArrayDeque<>();
+            queuedArtists = new HashSet<>();
+            attemptedArtists = new HashSet<>();
         }
         setHasStableIds(true);
     }
@@ -187,12 +224,17 @@ public class MainLibraryAdapter extends RecyclerView.Adapter<MainLibraryAdapter.
     @Override
     public void onBindViewHolder(final MyViewHolder holder, int position) {
 
-        final String url = MusicLibrary.getInstance().getArtistUrls().get(filteredDataItems.get(position).artist_name);
+        final dataItem currentItem = filteredDataItems.get(position);
+        String resolvedUrl = MusicLibrary.getInstance().getArtistUrls().get(currentItem.artist_name);
+        if ((resolvedUrl == null || resolvedUrl.isEmpty()) && currentItem.artist_name != null) {
+            resolvedUrl = MusicLibrary.getInstance().getArtistUrls().get(currentItem.artist_name.trim());
+        }
+        final String url = resolvedUrl;
         switch (fl.getStatus()) {
             case Constants.FRAGMENT_STATUS.TITLE_FRAGMENT:
                 Glide
                         .with(context)
-                        .load(MusicLibrary.getInstance().getAlbumArtUri(filteredDataItems.get(position).album_id))
+                        .load(MusicLibrary.getInstance().getAlbumArtUri(currentItem.album_id))
                         .listener(new RequestListener<Uri, GlideDrawable>() {
                             @Override
                             public boolean onException(Exception e, Uri model, Target<GlideDrawable> target, boolean isFirstResource) {
@@ -224,35 +266,37 @@ public class MainLibraryAdapter extends RecyclerView.Adapter<MainLibraryAdapter.
                         .override(100, 100)
                         .into(holder.image);
 
-                holder.title.setText(filteredDataItems.get(position).title);
-                holder.count.setText(UtilityFun.msToString(Integer.parseInt(filteredDataItems.get(position).duration)));
-                String secText = filteredDataItems.get(position).artist_name + " | " + filteredDataItems.get(position).albumName;
+                holder.title.setText(currentItem.title);
+                holder.count.setText(UtilityFun.msToString(Integer.parseInt(currentItem.duration)));
+                String secText = currentItem.artist_name + " | " + currentItem.albumName;
                 holder.secondary.setText(secText);
                 break;
 
             case Constants.FRAGMENT_STATUS.ALBUM_FRAGMENT:
                 Glide.with(context)
-                        .load(MusicLibrary.getInstance().getAlbumArtUri(filteredDataItems.get(position).album_id))
+                        .load(MusicLibrary.getInstance().getAlbumArtUri(currentItem.album_id))
                         .placeholder(batmanDrawable)
                         .into(holder.image);
-                holder.title.setText(filteredDataItems.get(position).albumName);
-                int trackCount = filteredDataItems.get(position).numberOfTracks;
+                holder.title.setText(currentItem.albumName);
+                int trackCount = currentItem.numberOfTracks;
                 String trackCoun;
                 if (trackCount > 1)
                     trackCoun = trackCount + context.getString(R.string.tracks);
                 else
                     trackCoun = trackCount + context.getString(R.string.track);
                 StringBuilder albumSecondaryString = new StringBuilder()
-                        .append(filteredDataItems.get(position).artist_name)
+                        .append(currentItem.artist_name)
                         .append(" | ")
                         .append(trackCoun);
                 holder.secondary.setText(albumSecondaryString);
                 break;
 
             case Constants.FRAGMENT_STATUS.ARTIST_FRAGMENT:
-                holder.title.setText(filteredDataItems.get(position).artist_name);
-                int tracksCount = filteredDataItems.get(position).numberOfTracks;
-                int albumCount = filteredDataItems.get(position).numberOfAlbums;
+                final String artistName = currentItem.artist_name;
+                final long artistId = currentItem.artist_id;
+                holder.title.setText(artistName);
+                int tracksCount = currentItem.numberOfTracks;
+                int albumCount = currentItem.numberOfAlbums;
                 StringBuilder stringBuilder = new StringBuilder()
                         .append(tracksCount).append(context.getString(R.string.tracks))
                         .append(" | ").append(albumCount)
@@ -261,28 +305,259 @@ public class MainLibraryAdapter extends RecyclerView.Adapter<MainLibraryAdapter.
                 holder.title.setPadding(20, 0, 0, 0);
                 holder.secondary.setPadding(20, 0, 0, 0);
                 if (!MyApp.getPref().getBoolean(context.getString(R.string.pref_data_saver), false)) {
-                    Log.d("MainLibraryAdapter", "onBindViewHolder: " + filteredDataItems.get(position).artist_name + ":" + url);
-                    Glide
-                            .with(context)
-                            .load(url)
-                            .placeholder(R.drawable.person_blue)
-                            .crossFade()
-                            .diskCacheStrategy(DiskCacheStrategy.ALL)
-                            .override(100, 100)
-                            .into(holder.image);
+                    Log.d("MainLibraryAdapter", "onBindViewHolder: " + artistName + ":" + url);
+                    if (url != null && !url.isEmpty()) {
+                        Glide
+                                .with(context)
+                                .load(url)
+                                .centerCrop()
+                                .placeholder(R.drawable.person_blue)
+                                .crossFade()
+                                .diskCacheStrategy(DiskCacheStrategy.ALL)
+                                .override(100, 100)
+                                .into(holder.image);
+                    } else {
+                        Glide.clear(holder.image);
+                        holder.image.setImageResource(R.drawable.person_blue);
+                        enqueueArtistImageFetch(artistName, artistId);
+                    }
                 } else {
-                    holder.image.setBackgroundResource(R.drawable.person_blue);
+                    Glide.clear(holder.image);
+                    holder.image.setImageResource(R.drawable.person_blue);
                 }
                 break;
 
             case Constants.FRAGMENT_STATUS.GENRE_FRAGMENT:
                 holder.wrapper.setVisibility(View.GONE);
-                holder.title.setText(filteredDataItems.get(position).title);
+                holder.title.setText(currentItem.title);
                 holder.title.setPadding(20, 0, 0, 0);
                 break;
         }
 
         holder.itemView.setActivated(selectedItems.get(position, false));
+    }
+
+    private void enqueueArtistImageFetch(final String artistName, final long artistId) {
+        if (isCleared || isPaused || pendingArtistQueue == null || queuedArtists == null || attemptedArtists == null) {
+            return;
+        }
+        if (artistName == null) {
+            return;
+        }
+        final String trimmedArtist = artistName.trim();
+        if (trimmedArtist.isEmpty()
+                || trimmedArtist.equalsIgnoreCase("<unknown>")
+                || trimmedArtist.equalsIgnoreCase("[unknown]")) {
+            return;
+        }
+        if (!UtilityFun.isConnectedToInternet()) {
+            return;
+        }
+
+        synchronized (artistQueueLock) {
+            if (isCleared || isPaused) {
+                return;
+            }
+            if (attemptedArtists.contains(trimmedArtist)) {
+                return;
+            }
+            if (!queuedArtists.add(trimmedArtist)) {
+                for (Iterator<ArtistFetchRequest> it = pendingArtistQueue.iterator(); it.hasNext(); ) {
+                    ArtistFetchRequest existing = it.next();
+                    if (trimmedArtist.equals(existing.trimmedArtist)) {
+                        it.remove();
+                        pendingArtistQueue.addFirst(existing);
+                        break;
+                    }
+                }
+                return;
+            }
+            pendingArtistQueue.addFirst(new ArtistFetchRequest(artistName, trimmedArtist, artistId));
+            while (pendingArtistQueue.size() > MAX_PENDING_ARTIST_FETCH_QUEUE) {
+                ArtistFetchRequest dropped = pendingArtistQueue.pollLast();
+                if (dropped != null) {
+                    queuedArtists.remove(dropped.trimmedArtist);
+                }
+            }
+            if (artistImageWorkerThread == null) {
+                artistImageWorkerThread = new Thread(this::runArtistImageWorker, "ArtistImageFetcher");
+                artistImageWorkerThread.setDaemon(true);
+                artistImageWorkerThread.start();
+            }
+            artistQueueLock.notifyAll();
+        }
+    }
+
+    private void runArtistImageWorker() {
+        final String dataSaverKey = context.getString(R.string.pref_data_saver);
+        while (!isCleared) {
+            ArtistFetchRequest request;
+            synchronized (artistQueueLock) {
+                while (!isCleared && (isPaused || pendingArtistQueue.isEmpty())) {
+                    try {
+                        artistQueueLock.wait();
+                    } catch (InterruptedException e) {
+                        if (isCleared) {
+                            return;
+                        }
+                    }
+                }
+                if (isCleared) {
+                    return;
+                }
+                request = pendingArtistQueue.pollFirst();
+            }
+            if (request == null) {
+                continue;
+            }
+
+            boolean madeNetworkCall = false;
+            boolean markAttempted = false;
+            boolean interrupted = false;
+            try {
+                if (isCleared || isPaused) {
+                    if (isPaused && !isCleared) {
+                        synchronized (artistQueueLock) {
+                            hadDroppedPausedRequests = true;
+                        }
+                    }
+                    continue;
+                }
+
+                if (MyApp.getPref().getBoolean(dataSaverKey, false)) {
+                    continue;
+                }
+
+                String cachedUrl = MusicLibrary.getInstance().getArtistUrls().get(request.artistName);
+                if (cachedUrl == null || cachedUrl.isEmpty()) {
+                    cachedUrl = MusicLibrary.getInstance().getArtistUrls().get(request.trimmedArtist);
+                }
+                if (cachedUrl != null && !cachedUrl.isEmpty()) {
+                    postNotifyArtistRowChanged(request.trimmedArtist);
+                    continue;
+                }
+
+                TrackItem trackItem = new TrackItem();
+                trackItem.setArtist(request.artistName);
+                trackItem.setArtist_id(request.artistId);
+                ArtistInfo dbArtistInfo = OfflineStorageArtistBio.getArtistBioFromTrackItem(trackItem);
+                if (dbArtistInfo != null
+                        && dbArtistInfo.getFlag() == ArtistInfo.POSITIVE
+                        && dbArtistInfo.getImageUrl() != null
+                        && !dbArtistInfo.getImageUrl().isEmpty()
+                        && !"[unknown]".equals(dbArtistInfo.getCorrectedArtist())
+                        && dbArtistInfo.getOriginalArtist() != null
+                        && request.trimmedArtist.equals(dbArtistInfo.getOriginalArtist().trim())) {
+                    MusicLibrary.getInstance().putArtistUrl(request.artistName, dbArtistInfo.getImageUrl());
+                    postNotifyArtistRowChanged(request.trimmedArtist);
+                    continue;
+                }
+
+                String filteredArtist = UtilityFun.filterArtistString(request.trimmedArtist).trim();
+                if (filteredArtist.isEmpty()) {
+                    markAttempted = true;
+                    continue;
+                }
+
+                if (isCleared || isPaused || !UtilityFun.isConnectedToInternet()) {
+                    if (isPaused && !isCleared) {
+                        synchronized (artistQueueLock) {
+                            hadDroppedPausedRequests = true;
+                        }
+                    }
+                    continue;
+                }
+
+                madeNetworkCall = true;
+                ArtistInfo fetchedInfo = DownloadArtInfoThread.fetchArtistInfoSync(filteredArtist, trackItem);
+                interrupted = Thread.interrupted();
+                boolean positive = fetchedInfo != null
+                        && fetchedInfo.getFlag() == ArtistInfo.POSITIVE
+                        && fetchedInfo.getImageUrl() != null
+                        && !fetchedInfo.getImageUrl().isEmpty();
+                if (positive) {
+                    markAttempted = true;
+                    postNotifyArtistRowChanged(request.trimmedArtist);
+                } else if (!isCleared && !isPaused && !interrupted) {
+                    markAttempted = true;
+                } else if (isPaused && !isCleared) {
+                    synchronized (artistQueueLock) {
+                        hadDroppedPausedRequests = true;
+                    }
+                }
+            } finally {
+                synchronized (artistQueueLock) {
+                    queuedArtists.remove(request.trimmedArtist);
+                    if (markAttempted) {
+                        attemptedArtists.add(request.trimmedArtist);
+                    }
+                }
+            }
+
+            if (madeNetworkCall && !isCleared && !isPaused && !interrupted) {
+                try {
+                    Thread.sleep(ARTIST_IMAGE_FETCH_DELAY_MS);
+                } catch (InterruptedException e) {
+                    if (isCleared) {
+                        Thread.currentThread().interrupt();
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    public void pauseArtistImageFetching() {
+        if (pendingArtistQueue == null) {
+            return;
+        }
+        synchronized (artistQueueLock) {
+            isPaused = true;
+            if (!pendingArtistQueue.isEmpty()) {
+                hadDroppedPausedRequests = true;
+                while (!pendingArtistQueue.isEmpty()) {
+                    ArtistFetchRequest dropped = pendingArtistQueue.pollFirst();
+                    if (dropped != null) {
+                        queuedArtists.remove(dropped.trimmedArtist);
+                    }
+                }
+            }
+            if (artistImageWorkerThread != null) {
+                artistImageWorkerThread.interrupt();
+            }
+        }
+    }
+
+    public boolean resumeArtistImageFetching() {
+        if (pendingArtistQueue == null) {
+            return false;
+        }
+        synchronized (artistQueueLock) {
+            isPaused = false;
+            boolean shouldRebind = hadDroppedPausedRequests;
+            hadDroppedPausedRequests = false;
+            artistQueueLock.notifyAll();
+            return shouldRebind;
+        }
+    }
+
+    private void postNotifyArtistRowChanged(final String trimmedArtist) {
+        mainHandler.post(() -> {
+            if (isCleared) {
+                return;
+            }
+            boolean updated = false;
+            for (int i = 0; i < filteredDataItems.size(); i++) {
+                String itemArtist = filteredDataItems.get(i).artist_name;
+                if (itemArtist != null && trimmedArtist.equals(itemArtist.trim())) {
+                    notifyItemChanged(i);
+                    updated = true;
+                }
+            }
+            if (updated && fl != null) {
+                fl.onArtistImageUpdatedByAdapter();
+            }
+        });
     }
 
     @Override
@@ -301,6 +576,25 @@ public class MainLibraryAdapter extends RecyclerView.Adapter<MainLibraryAdapter.
     }
 
     public void clear() {
+        isCleared = true;
+        if (pendingArtistQueue != null) {
+            synchronized (artistQueueLock) {
+                pendingArtistQueue.clear();
+                if (queuedArtists != null) {
+                    queuedArtists.clear();
+                }
+                if (attemptedArtists != null) {
+                    attemptedArtists.clear();
+                }
+                hadDroppedPausedRequests = false;
+                artistQueueLock.notifyAll();
+                if (artistImageWorkerThread != null) {
+                    artistImageWorkerThread.interrupt();
+                    artistImageWorkerThread = null;
+                }
+            }
+        }
+        mainHandler.removeCallbacksAndMessages(null);
         id_list.clear();
         inflater = null;
         fl = null;

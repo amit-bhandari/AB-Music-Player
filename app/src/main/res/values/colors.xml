@@ -16,6 +16,7 @@
     <color name="notification_color">#da202d</color>
 
     <color name="colorRed">#0a0a0a</color>
+    <color name="colorSleepTimer">#f959c8</color>
     <color name="colorwhite">#ffffff</color>
     <color name="colorwhite_transparent">#D0FFFFFF</color>
     <color name="colorBlack">#000000</color>

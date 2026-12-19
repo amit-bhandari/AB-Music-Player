@@ -45,6 +45,14 @@ public class OfflineStorageArtistBio {
         if (item == null) {
             return null;
         }
+        boolean hasArtistId = item.getArtist_id() > 0;
+        String artistName = item.getArtist() != null ? item.getArtist() : "";
+        String trimmedArtist = artistName.trim();
+        boolean hasArtistName = !trimmedArtist.isEmpty();
+        if (!hasArtistId && !hasArtistName) {
+            return null;
+        }
+
         ArtistInfo artistInfo = null;
         Cursor cursor = null;
         SQLiteDatabase db = null;
@@ -53,19 +61,36 @@ public class OfflineStorageArtistBio {
             db = dbHelperArtistBio.getReadableDatabase();
             dbHelperArtistBio.onCreate(db);
 
-            String where = DbHelperArtistBio.ARTIST_ID + " = " + item.getArtist_id()
-                    + " OR " + DbHelperArtistBio.KEY_ARTIST + "= '" + item.getArtist().replace("'", "''") + "'";
-            ;
-
-            cursor = db.query(DbHelperArtistBio.TABLE_NAME, new String[]{DbHelperArtistBio.ARTIST_BIO}
-                    , where, null, null, null, null, "1");
+            if (hasArtistName) {
+                if (trimmedArtist.equals(artistName)) {
+                    cursor = db.query(DbHelperArtistBio.TABLE_NAME, new String[]{DbHelperArtistBio.ARTIST_BIO},
+                            DbHelperArtistBio.KEY_ARTIST + " = ?", new String[]{artistName},
+                            null, null, null, "1");
+                } else {
+                    cursor = db.query(DbHelperArtistBio.TABLE_NAME, new String[]{DbHelperArtistBio.ARTIST_BIO},
+                            DbHelperArtistBio.KEY_ARTIST + " = ? OR " + DbHelperArtistBio.KEY_ARTIST + " = ?",
+                            new String[]{artistName, trimmedArtist},
+                            null, null, null, "1");
+                }
+            }
+            if ((cursor == null || cursor.getCount() == 0) && hasArtistId) {
+                if (cursor != null) {
+                    cursor.close();
+                    cursor = null;
+                }
+                cursor = db.query(DbHelperArtistBio.TABLE_NAME, new String[]{DbHelperArtistBio.ARTIST_BIO},
+                        DbHelperArtistBio.ARTIST_ID + " = ?", new String[]{String.valueOf(item.getArtist_id())},
+                        null, null, null, "1");
+            }
 
             if (cursor != null && cursor.getCount() != 0) {
                 cursor.moveToFirst();
-                //retrieve and fill lyrics object
-                Gson gson = new Gson();
-                artistInfo = gson.fromJson(cursor.getString
-                        (cursor.getColumnIndex(DbHelperArtistBio.ARTIST_BIO)), ArtistInfo.class);
+                int bioColIndex = cursor.getColumnIndex(DbHelperArtistBio.ARTIST_BIO);
+                if (bioColIndex >= 0) {
+                    //retrieve and fill lyrics object
+                    Gson gson = new Gson();
+                    artistInfo = gson.fromJson(cursor.getString(bioColIndex), ArtistInfo.class);
+                }
             }
 
         } catch (Exception e) {
@@ -82,10 +107,18 @@ public class OfflineStorageArtistBio {
         return artistInfo;
     }
 
-    public static void putArtistBioToDB(ArtistInfo artistInfo, TrackItem item) {
+    public static synchronized void putArtistBioToDB(ArtistInfo artistInfo, TrackItem item) {
         if (item == null || artistInfo == null) {
             return;
         }
+        boolean hasArtistId = item.getArtist_id() > 0;
+        String artistName = item.getArtist() != null ? item.getArtist() : "";
+        String trimmedArtist = artistName.trim();
+        boolean hasArtistName = !trimmedArtist.isEmpty();
+        if (!hasArtistId && !hasArtistName) {
+            return;
+        }
+
         Cursor cursor = null;
         SQLiteDatabase db = null;
         try {
@@ -93,25 +126,124 @@ public class OfflineStorageArtistBio {
             db = dbHelperArtistBio.getWritableDatabase();
             dbHelperArtistBio.onCreate(db);
 
-            //check if already exists, if yes, return
-            String where = DbHelperArtistBio.ARTIST_ID + " = " + item.getArtist_id()
-                    + " OR " + DbHelperArtistBio.KEY_ARTIST + "= '" + item.getArtist().replace("'", "''") + "'";
-            ;
+            if (hasArtistName) {
+                if (trimmedArtist.equals(artistName)) {
+                    cursor = db.query(DbHelperArtistBio.TABLE_NAME, new String[]{"rowid", DbHelperArtistBio.ARTIST_BIO},
+                            DbHelperArtistBio.KEY_ARTIST + " = ?", new String[]{artistName},
+                            null, null, null, "1");
+                } else {
+                    cursor = db.query(DbHelperArtistBio.TABLE_NAME, new String[]{"rowid", DbHelperArtistBio.ARTIST_BIO},
+                            DbHelperArtistBio.KEY_ARTIST + " = ? OR " + DbHelperArtistBio.KEY_ARTIST + " = ?",
+                            new String[]{artistName, trimmedArtist},
+                            null, null, null, "1");
+                }
+            }
+            if ((cursor == null || cursor.getCount() == 0) && hasArtistId) {
+                if (cursor != null) {
+                    cursor.close();
+                    cursor = null;
+                }
+                cursor = db.query(DbHelperArtistBio.TABLE_NAME, new String[]{"rowid", DbHelperArtistBio.ARTIST_BIO},
+                        DbHelperArtistBio.ARTIST_ID + " = ?", new String[]{String.valueOf(item.getArtist_id())},
+                        null, null, null, "1");
+            }
 
-            cursor = db.query(DbHelperArtistBio.TABLE_NAME, new String[]{DbHelperArtistBio.KEY_ARTIST}
-                    , where, null, null, null, null, "1");
+            Gson gson = new Gson();
+
             if (cursor != null && cursor.getCount() > 0) {
-                cursor.close();
+                cursor.moveToFirst();
+                long rowId = cursor.getLong(0);
+                String existingJson = cursor.getString(1);
+                ArtistInfo existingInfo = null;
+                if (existingJson != null && !existingJson.isEmpty()) {
+                    existingInfo = gson.fromJson(existingJson, ArtistInfo.class);
+                }
+
+                boolean sameArtist = existingInfo != null
+                        && existingInfo.getOriginalArtist() != null
+                        && hasArtistName
+                        && existingInfo.getOriginalArtist().trim().equals(trimmedArtist);
+
+                if (sameArtist) {
+                    String existingImageUrl = safeStr(existingInfo.getImageUrl());
+                    String incomingImageUrl = safeStr(artistInfo.getImageUrl());
+                    String mergedImageUrl = !incomingImageUrl.isEmpty() ? incomingImageUrl : existingImageUrl;
+
+                    String existingContent = safeStr(existingInfo.getArtistContent());
+                    String incomingContent = safeStr(artistInfo.getArtistContent());
+                    String mergedContent = !incomingContent.isEmpty() ? incomingContent : existingContent;
+
+                    String existingArtistUrl = safeStr(existingInfo.getArtistUrl());
+                    String incomingArtistUrl = safeStr(artistInfo.getArtistUrl());
+                    String mergedArtistUrl = !incomingContent.isEmpty()
+                            ? incomingArtistUrl
+                            : (!incomingArtistUrl.isEmpty() ? incomingArtistUrl : existingArtistUrl);
+
+                    String existingBioSource = safeStr(existingInfo.getBioSource());
+                    String incomingBioSource = safeStr(artistInfo.getBioSource());
+                    String mergedBioSource = !incomingContent.isEmpty()
+                            ? incomingBioSource
+                            : (!incomingBioSource.isEmpty() ? incomingBioSource : existingBioSource);
+
+                    String existingCorrected = safeStr(existingInfo.getCorrectedArtist());
+                    String incomingCorrected = safeStr(artistInfo.getCorrectedArtist());
+                    String mergedCorrected = (!incomingCorrected.isEmpty() && !"[unknown]".equals(incomingCorrected))
+                            ? incomingCorrected : existingCorrected;
+
+                    int mergedFlag = (!mergedImageUrl.isEmpty() || !mergedContent.isEmpty())
+                            ? ArtistInfo.POSITIVE : ArtistInfo.NEGATIVE;
+
+                    boolean changed = !mergedImageUrl.equals(existingImageUrl)
+                            || !mergedContent.equals(existingContent)
+                            || !mergedArtistUrl.equals(existingArtistUrl)
+                            || !mergedBioSource.equals(existingBioSource)
+                            || !mergedCorrected.equals(existingCorrected)
+                            || mergedFlag != existingInfo.getFlag();
+
+                    if (!changed) {
+                        return;
+                    }
+
+                    String mergedOriginalArtist = !safeStr(artistInfo.getOriginalArtist()).isEmpty()
+                            ? artistInfo.getOriginalArtist()
+                            : existingInfo.getOriginalArtist();
+                    ArtistInfo merged = new ArtistInfo(mergedOriginalArtist);
+                    merged.setImageUrl(mergedImageUrl);
+                    merged.setArtistContent(mergedContent);
+                    merged.setArtistUrl(mergedArtistUrl);
+                    merged.setBioSource(mergedBioSource);
+                    merged.setCorrectedArtist(mergedCorrected);
+                    merged.setFlag(mergedFlag);
+
+                    ContentValues updateValues = new ContentValues();
+                    updateValues.put(DbHelperArtistBio.ARTIST_BIO, gson.toJson(merged));
+                    updateValues.put(DbHelperArtistBio.KEY_ARTIST, artistName);
+                    updateValues.put(DbHelperArtistBio.ARTIST_ID, item.getArtist_id());
+                    db.update(DbHelperArtistBio.TABLE_NAME, updateValues, "rowid = ?",
+                            new String[]{String.valueOf(rowId)});
+                    return;
+                }
+
+                boolean hasIncomingData = !safeStr(artistInfo.getImageUrl()).isEmpty()
+                        || !safeStr(artistInfo.getArtistContent()).isEmpty();
+                if (hasIncomingData) {
+                    artistInfo.setFlag(ArtistInfo.POSITIVE);
+                    ContentValues updateValues = new ContentValues();
+                    updateValues.put(DbHelperArtistBio.ARTIST_BIO, gson.toJson(artistInfo));
+                    updateValues.put(DbHelperArtistBio.KEY_ARTIST, artistName);
+                    updateValues.put(DbHelperArtistBio.ARTIST_ID, item.getArtist_id());
+                    db.update(DbHelperArtistBio.TABLE_NAME, updateValues, "rowid = ?",
+                            new String[]{String.valueOf(rowId)});
+                }
                 return;
             }
 
-            //convert lyrics to json
-            Gson gson = new Gson();
-            String jsonInString = gson.toJson(artistInfo);
-
+            if (!safeStr(artistInfo.getImageUrl()).isEmpty() || !safeStr(artistInfo.getArtistContent()).isEmpty()) {
+                artistInfo.setFlag(ArtistInfo.POSITIVE);
+            }
             ContentValues c = new ContentValues();
-            c.put(DbHelperArtistBio.ARTIST_BIO, jsonInString);
-            c.put(DbHelperArtistBio.KEY_ARTIST, item.getArtist());
+            c.put(DbHelperArtistBio.ARTIST_BIO, gson.toJson(artistInfo));
+            c.put(DbHelperArtistBio.KEY_ARTIST, artistName);
             c.put(DbHelperArtistBio.ARTIST_ID, item.getArtist_id());
             db.insert(DbHelperArtistBio.TABLE_NAME, null, c);
         } catch (Exception ignored) {
@@ -124,6 +256,10 @@ public class OfflineStorageArtistBio {
                 db.close();
             }
         }
+    }
+
+    private static String safeStr(String value) {
+        return value != null ? value.trim() : "";
     }
 
     public static void putArtistInfoToCache(final ArtistInfo artistInfo) {
@@ -186,8 +322,26 @@ public class OfflineStorageArtistBio {
                 trackItem.setArtist_id(item.artist_id);
 
                 ArtistInfo artistInfo = OfflineStorageArtistBio.getArtistBioFromTrackItem(trackItem);
-                if (artistInfo != null && !artistInfo.getCorrectedArtist().equals("[unknown]")) {
-                    map.put(artistInfo.getOriginalArtist(), artistInfo.getImageUrl());
+                if (artistInfo != null
+                        && artistInfo.getImageUrl() != null
+                        && !artistInfo.getImageUrl().isEmpty()
+                        && !"[unknown]".equals(artistInfo.getCorrectedArtist())
+                        && artistInfo.getOriginalArtist() != null
+                        && item.artist_name != null
+                        && item.artist_name.trim().equals(artistInfo.getOriginalArtist().trim())) {
+                    String trimmedName = item.artist_name.trim();
+                    if (!trimmedName.isEmpty()) {
+                        map.put(item.artist_name, artistInfo.getImageUrl());
+                        if (!trimmedName.equals(item.artist_name)) {
+                            map.put(trimmedName, artistInfo.getImageUrl());
+                        }
+                    }
+                    String originalArtist = artistInfo.getOriginalArtist();
+                    if (!originalArtist.isEmpty()
+                            && !originalArtist.equals(item.artist_name)
+                            && !originalArtist.equals(trimmedName)) {
+                        map.put(originalArtist, artistInfo.getImageUrl());
+                    }
                 }
             }
         } catch (ConcurrentModificationException e) {

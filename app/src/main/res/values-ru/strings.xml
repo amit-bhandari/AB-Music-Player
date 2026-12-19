@@ -135,6 +135,7 @@
     <string name="neg_reward_failed">Готово</string>
     <string name="close">закрыть</string>
     <string name="music_lock_primary">Попробуйте кнопку блокировки музыки</string>
+    <string name="artist_info_loading">Загружается биография артиста, ждем…!</string>
     <string name="tag_update">Пожалуйста, удостоверьтесь, что теги заполнены правильно!</string>
     <string name="tap_to_refresh_lyrics">Текст песни не найден. Нажмите для повторения попытки!</string>
     <string name="lyrics_loading">Загружаюю текст песни, ждите…</string>
@@ -145,6 +146,7 @@
     <string name="nav_feature_request">Отправить отзыв</string>
     <string name="nav_social">Мы в соцсетях!</string>
     <string name="action_call_for_help">Позвать на помощь *new*</string>
+    <string name="error_invalid_url">Неверный URL!</string>
     <string name="preview_player_io_error">Ошибка ввода/вывода!</string>
     <string name="preview_player_malform_media">Проблемное медиа</string>
     <string name="preview_player_invalid">Не подходит для воспроизведения!</string>
@@ -215,7 +217,7 @@
     <string name="lyric_art_info_title_button_neg">Не показывать больше</string>
     <string name="main_act_rate_us">Любите AB музыку? Пожалуйста, потратьте время, чтобы оценить его на магазине.</string>
     <string name="about_us_support_dev_title">Поддержать разработчика</string>
-    <string name="lyric_art_info_content">Сдвиньте влево для показа текста песни</string>
+    <string name="lyric_art_info_content">Сдвиньте вправо для показа биографии исполнителя и влево - для показа текста песни</string>
     <string name="app_restart_title">Необходим перезапуск приложения</string>
     <string name="select_playlist_title">Выбрать плейлист</string>
     <string name="track_info_title">Инфо трека</string>
@@ -224,6 +226,8 @@
     <string name="pos_how_to_add">Получить!</string>
     <string name="content_loading_ad">Пожалуйста, подождите, пока мы загружаем видео награды…</string>
     <string name="title_reward_failed">Ууупс</string>
+    <string name="artist_info_no_result">Невозможно загрузить биографию артиста, проверьте соединение и попробуйте снова</string>
+    <string name="tap_to_refresh_art_bio">Не получается найти биографию. Проверьте правильность тегов трека и повторите.</string>
     <string name="no_connection">Нет соединения! Коснитесь для повтора!</string>
     <string name="visit_website">Посетить сайт</string>
     <string name="empty_queue">Очистить очередь</string>

@@ -51,6 +51,7 @@ import com.music.player.bhandari.m.UIElementHelper.MyDialogBuilder;
 import com.music.player.bhandari.m.UIElementHelper.TypeFaceHelper;
 import com.music.player.bhandari.m.adapter.AlbumLibraryAdapter;
 import com.music.player.bhandari.m.adapter.SecondaryLibraryAdapter;
+import com.music.player.bhandari.m.customViews.ExpandableTextView;
 import com.music.player.bhandari.m.equalizer.EqualizerHelper;
 import com.music.player.bhandari.m.model.Constants;
 import com.music.player.bhandari.m.model.MusicLibrary;
@@ -60,6 +61,7 @@ import com.music.player.bhandari.m.model.dataItem;
 import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.ArtistInfo.ArtistInfo;
 import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.offlineStorage.OfflineStorageArtistBio;
 import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.tasks.DownloadArtInfoThread;
+import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.tasks.DownloadArtistBioThread;
 import com.music.player.bhandari.m.service.PlayerService;
 import com.music.player.bhandari.m.utils.UtilityFun;
 
@@ -122,6 +124,8 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
     CollapsingToolbarLayout collapsingToolbarLayout;
     @BindView(R.id.root_view_secondary_lib)
     View rootView;
+    @BindView(R.id.artistBio)
+    ExpandableTextView artistBio;
 
     @BindView(R.id.app_bar_layout_secondary_library)
     AppBarLayout appBarLayout;
@@ -130,6 +134,7 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
     private int status;
     private long key = 0;  //text view on which clicked
     private String title;
+    private TrackItem firstTrackItem;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -232,6 +237,17 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
         }
 
         Executors.newSingleThreadExecutor().execute(() -> {
+            String cachedArtistImageUrl = null;
+            boolean shouldFetchArtistImage = false;
+            TrackItem artistLookupTrackItem = null;
+            String artistQuery = null;
+            ArtistInfo cachedArtistBioInfo = null;
+            boolean shouldFetchArtistBio = false;
+            TrackItem artistBioLookupTrackItem = null;
+            String artistBioQuery = null;
+            TrackItem firstTrack = null;
+            final boolean dataSaver = MyApp.getPref().getBoolean(getString(R.string.pref_data_saver), false);
+
             switch (status) {
                 case Constants.FRAGMENT_STATUS.ARTIST_FRAGMENT -> {
                     adapter = new SecondaryLibraryAdapter(ActivitySecondaryLibrary.this, MusicLibrary.getInstance()
@@ -245,25 +261,85 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
                     for (dataItem d : MusicLibrary.getInstance().getDataItemsForAlbums()) {
                         if (d.artist_id == key) data.add(d);
                     }
-                    handler.post(() -> mAlbumsRecyclerView.setVisibility(View.VISIBLE));
-                    mAlbumsRecyclerView.setAdapter(new AlbumLibraryAdapter(ActivitySecondaryLibrary.this, data));
-                    mAlbumsRecyclerView.setLayoutManager(new LinearLayoutManager(ActivitySecondaryLibrary.this, LinearLayoutManager.HORIZONTAL, false));
-                    mAlbumsRecyclerView.setNestedScrollingEnabled(false);
-                    TrackItem item = new TrackItem();
-                    item.setArtist_id(key);
-                    item.setArtist(title);
-                    final ArtistInfo mArtistInfo = OfflineStorageArtistBio.getArtistBioFromTrackItem(item);
-                    //second check is added to make sure internet call will happen
-                    //when user manually changes artist tag
-                    if (mArtistInfo != null && mArtistInfo.getFlag() == ArtistInfo.POSITIVE
-                            && mArtistInfo.getOriginalArtist() != null && item.getArtist() != null
-                            && item.getArtist().trim().equals(mArtistInfo.getOriginalArtist().trim())) {
-                        handler.post(() -> onArtInfoDownloaded(mArtistInfo));
-                    } else if (UtilityFun.isConnectedToInternet()) {
-                        String artist = item.getArtist();
-                        artist = UtilityFun.filterArtistString(artist);
+                    handler.post(() -> {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        mAlbumsRecyclerView.setVisibility(View.VISIBLE);
+                        mAlbumsRecyclerView.setAdapter(new AlbumLibraryAdapter(ActivitySecondaryLibrary.this, data));
+                        mAlbumsRecyclerView.setLayoutManager(new LinearLayoutManager(ActivitySecondaryLibrary.this, LinearLayoutManager.HORIZONTAL, false));
+                        mAlbumsRecyclerView.setNestedScrollingEnabled(false);
+                    });
 
-                        new DownloadArtInfoThread(ActivitySecondaryLibrary.this, artist, item).start();
+                    firstTrack = MusicLibrary.getInstance().getTrackItemFromId(adapter.getList().get(0).id);
+                    TrackItem lookupItem = new TrackItem();
+                    lookupItem.setArtist_id(key);
+                    lookupItem.setArtist(firstTrack != null && firstTrack.getArtist() != null ? firstTrack.getArtist() : title);
+                    artistBioLookupTrackItem = lookupItem;
+
+                    ArtistInfo dbArtistInfo = null;
+                    boolean dbArtistInfoLoaded = false;
+
+                    if (!dataSaver) {
+                        artistLookupTrackItem = lookupItem;
+
+                        String memUrl = title != null ? MusicLibrary.getInstance().getArtistUrls().get(title) : null;
+                        if ((memUrl == null || memUrl.isEmpty()) && lookupItem.getArtist() != null) {
+                            memUrl = MusicLibrary.getInstance().getArtistUrls().get(lookupItem.getArtist());
+                        }
+                        if (memUrl != null && !memUrl.isEmpty()) {
+                            cachedArtistImageUrl = memUrl;
+                        } else {
+                            dbArtistInfo = OfflineStorageArtistBio.getArtistBioFromTrackItem(lookupItem);
+                            dbArtistInfoLoaded = true;
+                            //second check is added to make sure internet call will happen
+                            //when user manually changes artist tag
+                            if (dbArtistInfo != null && dbArtistInfo.getFlag() == ArtistInfo.POSITIVE
+                                    && dbArtistInfo.getImageUrl() != null && !dbArtistInfo.getImageUrl().isEmpty()
+                                    && dbArtistInfo.getOriginalArtist() != null && lookupItem.getArtist() != null
+                                    && lookupItem.getArtist().trim().equals(dbArtistInfo.getOriginalArtist().trim())) {
+                                cachedArtistImageUrl = dbArtistInfo.getImageUrl();
+                                MusicLibrary.getInstance().putArtistUrl(lookupItem.getArtist(), cachedArtistImageUrl);
+                                if (title != null && !title.equals(lookupItem.getArtist())) {
+                                    MusicLibrary.getInstance().putArtistUrl(title, cachedArtistImageUrl);
+                                }
+                            } else {
+                                String rawArtist = lookupItem.getArtist() != null ? lookupItem.getArtist().trim() : "";
+                                boolean validArtist = !rawArtist.isEmpty()
+                                        && !rawArtist.equalsIgnoreCase("<unknown>")
+                                        && !rawArtist.equalsIgnoreCase("[unknown]");
+                                if (validArtist && UtilityFun.isConnectedToInternet()) {
+                                    String filtered = UtilityFun.filterArtistString(rawArtist).trim();
+                                    if (!filtered.isEmpty()) {
+                                        artistQuery = filtered;
+                                        shouldFetchArtistImage = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Independently resolve artist bio (ignores Data Saver)
+                    if (!dbArtistInfoLoaded) {
+                        dbArtistInfo = OfflineStorageArtistBio.getArtistBioFromTrackItem(lookupItem);
+                    }
+                    if (dbArtistInfo != null
+                            && dbArtistInfo.getFlag() == ArtistInfo.POSITIVE
+                            && dbArtistInfo.getArtistContent() != null
+                            && !dbArtistInfo.getArtistContent().trim().isEmpty()
+                            && dbArtistInfo.getOriginalArtist() != null
+                            && lookupItem.getArtist() != null
+                            && lookupItem.getArtist().trim().equals(dbArtistInfo.getOriginalArtist().trim())) {
+                        cachedArtistBioInfo = dbArtistInfo;
+                    } else {
+                        String rawBioArtist = lookupItem.getArtist() != null ? lookupItem.getArtist().trim() : "";
+                        boolean validBioArtist = !rawBioArtist.isEmpty()
+                                && !rawBioArtist.equalsIgnoreCase("<unknown>")
+                                && !rawBioArtist.equalsIgnoreCase("[unknown]");
+                        if (validBioArtist && UtilityFun.isConnectedToInternet()) {
+                            artistBioQuery = rawBioArtist;
+                            shouldFetchArtistBio = true;
+                        }
                     }
                 }
                 case Constants.FRAGMENT_STATUS.ALBUM_FRAGMENT -> {
@@ -310,7 +386,24 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
                 }
             }
 
+            if (firstTrack == null && adapter != null && adapter.getList() != null && !adapter.getList().isEmpty()) {
+                firstTrack = MusicLibrary.getInstance().getTrackItemFromId(adapter.getList().get(0).id);
+            }
+
+            final TrackItem finalFirstTrack = firstTrack;
+            final String finalCachedArtistImageUrl = cachedArtistImageUrl;
+            final boolean finalShouldFetchArtistImage = shouldFetchArtistImage;
+            final TrackItem finalArtistLookupTrackItem = artistLookupTrackItem;
+            final String finalArtistQuery = artistQuery;
+            final ArtistInfo finalCachedArtistBioInfo = cachedArtistBioInfo;
+            final boolean finalShouldFetchArtistBio = shouldFetchArtistBio;
+            final TrackItem finalArtistBioLookupTrackItem = artistBioLookupTrackItem;
+            final String finalArtistBioQuery = artistBioQuery;
+
             handler.post(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
                 if (adapter != null) {
                     mRecyclerView.setAdapter(adapter);
                 }
@@ -325,36 +418,30 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
                 border.setVisibility(View.VISIBLE);
                 progressBar.setVisibility(View.INVISIBLE);
 
-                TrackItem item = null;
+                firstTrackItem = finalFirstTrack;
 
-                if (adapter != null && adapter.getList() != null && adapter.getList().size() > 0) {
-                    item = MusicLibrary.getInstance().getTrackItemFromId(adapter.getList().get(0).id);
-                }
-
-                Log.d("SecondaryLibraryActivi", "onCreate: item " + item);
-                if (item != null) {
-                    String url = MusicLibrary.getInstance().getArtistUrls().get(item.getArtist());
-                    Log.d("SecondaryLibraryActivi", "onCreate: url " + url);
-                    if (UtilityFun.isConnectedToInternet() && url != null && !url.isEmpty()) {
-                        setArtistImage(url);
+                Log.d("SecondaryLibraryActivi", "onCreate: item " + finalFirstTrack);
+                if (status == Constants.FRAGMENT_STATUS.ARTIST_FRAGMENT) {
+                    if (!dataSaver && finalCachedArtistImageUrl != null && !finalCachedArtistImageUrl.isEmpty()) {
+                        setArtistImage(finalCachedArtistImageUrl, finalFirstTrack);
+                    } else if (!dataSaver && finalShouldFetchArtistImage && finalArtistQuery != null) {
+                        new DownloadArtInfoThread(ActivitySecondaryLibrary.this, finalArtistQuery, finalArtistLookupTrackItem).start();
                     } else {
-                        int defaultAlbumArtSetting = MyApp.getPref().getInt(getString(R.string.pref_default_album_art), 0);
-                        switch (defaultAlbumArtSetting) {
-                            case 0 -> Glide.with(ActivitySecondaryLibrary.this)
-                                    .load(MusicLibrary.getInstance().getAlbumArtUri(item.getAlbumId()))
-                                    .centerCrop()
-                                    .placeholder(R.drawable.ic_batman_1)
-                                    .crossFade()
-                                    .into(mainBackdrop);
-                            case 1 -> Glide.with(ActivitySecondaryLibrary.this)
-                                    .load(MusicLibrary.getInstance().getAlbumArtUri(item.getAlbumId()))
-                                    .centerCrop()
-                                    .placeholder(UtilityFun.getDefaultAlbumArtDrawable())
-                                    .diskCacheStrategy(DiskCacheStrategy.ALL)
-                                    .crossFade().diskCacheStrategy(DiskCacheStrategy.ALL)
-                                    .into(mainBackdrop);
-                        }
+                        loadAlbumArtBackdrop(finalFirstTrack);
+                    }
 
+                    if (finalCachedArtistBioInfo != null) {
+                        displayArtistBio(finalCachedArtistBioInfo);
+                    } else if (finalShouldFetchArtistBio && finalArtistBioQuery != null) {
+                        new DownloadArtistBioThread(this::onArtistBioDownloaded, finalArtistBioQuery, finalArtistBioLookupTrackItem).start();
+                    }
+                } else if (finalFirstTrack != null) {
+                    String url = MusicLibrary.getInstance().getArtistUrls().get(finalFirstTrack.getArtist());
+                    Log.d("SecondaryLibraryActivi", "onCreate: url " + url);
+                    if (!dataSaver && UtilityFun.isConnectedToInternet() && url != null && !url.isEmpty()) {
+                        setArtistImage(url, finalFirstTrack);
+                    } else {
+                        loadAlbumArtBackdrop(finalFirstTrack);
                     }
                 }
             });
@@ -408,20 +495,57 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
     private void setTextAndIconColor() {
         songNameMiniPlayer.setTextColor(ColorHelper.getPrimaryTextColor());
         artistNameMiniPlayer.setTextColor(ColorHelper.getSecondaryTextColor());
+        artistBio.setTextColor(ColorHelper.getPrimaryTextColor());
     }
 
-    private void setArtistImage(String url) {
-        if (url == null || url.isEmpty()) {
+    private void loadAlbumArtBackdrop(TrackItem item) {
+        if (isFinishing() || isDestroyed() || item == null) {
+            return;
+        }
+        int defaultAlbumArtSetting = MyApp.getPref().getInt(getString(R.string.pref_default_album_art), 0);
+        switch (defaultAlbumArtSetting) {
+            case 0 -> Glide.with(ActivitySecondaryLibrary.this)
+                    .load(MusicLibrary.getInstance().getAlbumArtUri(item.getAlbumId()))
+                    .centerCrop()
+                    .placeholder(R.drawable.ic_batman_1)
+                    .crossFade()
+                    .into(mainBackdrop);
+            case 1 -> Glide.with(ActivitySecondaryLibrary.this)
+                    .load(MusicLibrary.getInstance().getAlbumArtUri(item.getAlbumId()))
+                    .centerCrop()
+                    .placeholder(UtilityFun.getDefaultAlbumArtDrawable())
+                    .diskCacheStrategy(DiskCacheStrategy.ALL)
+                    .crossFade()
+                    .into(mainBackdrop);
+        }
+    }
+
+    private void setArtistImage(String url, final TrackItem fallbackTrack) {
+        if (isFinishing() || isDestroyed() || url == null || url.isEmpty()) {
             return;
         }
         Glide
-                .with(getApplicationContext())
+                .with(ActivitySecondaryLibrary.this)
                 .load(url)
-                .crossFade()
-                .placeholder(R.drawable.ic_batman_1)
                 .centerCrop()
+                .crossFade()
                 .diskCacheStrategy(DiskCacheStrategy.ALL)
-                .dontAnimate()
+                .error(R.drawable.ic_batman_1)
+                .listener(new RequestListener<String, GlideDrawable>() {
+                    @Override
+                    public boolean onException(Exception e, String model, Target<GlideDrawable> target, boolean isFirstResource) {
+                        if (fallbackTrack != null && !isFinishing() && !isDestroyed()) {
+                            handler.post(() -> loadAlbumArtBackdrop(fallbackTrack));
+                            return true;
+                        }
+                        return false;
+                    }
+
+                    @Override
+                    public boolean onResourceReady(GlideDrawable resource, String model, Target<GlideDrawable> target, boolean isFromMemoryCache, boolean isFirstResource) {
+                        return false;
+                    }
+                })
                 .into(mainBackdrop);
     }
 
@@ -667,6 +791,7 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
 
     @Override
     public void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
         mRecyclerView = null;
         super.onDestroy(); //get search icon back on action bar
     }
@@ -727,11 +852,46 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
 
     @Override
     public void onArtInfoDownloaded(ArtistInfo artistInfo) {
-        if (artistInfo == null || artistInfo.getFlag() != ArtistInfo.POSITIVE) return;
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        if (artistInfo != null && artistInfo.getFlag() == ArtistInfo.POSITIVE) {
+            String url = artistInfo.getImageUrl();
+            if (url != null && !url.isEmpty()) {
+                if (title != null && !title.isEmpty()) {
+                    MusicLibrary.getInstance().putArtistUrl(title, url);
+                }
+                if (!MyApp.getPref().getBoolean(getString(R.string.pref_data_saver), false)) {
+                    setArtistImage(url, firstTrackItem);
+                    return;
+                }
+            }
+        }
+        loadAlbumArtBackdrop(firstTrackItem);
+    }
 
-        String url = artistInfo.getImageUrl();
-        if (url != null && !url.isEmpty()) {
-            setArtistImage(url);
+    private void onArtistBioDownloaded(ArtistInfo artistInfo) {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        displayArtistBio(artistInfo);
+    }
+
+    private void displayArtistBio(ArtistInfo artistInfo) {
+        if (artistBio == null || isFinishing() || isDestroyed()) {
+            return;
+        }
+        if (artistInfo != null
+                && artistInfo.getFlag() == ArtistInfo.POSITIVE
+                && artistInfo.getArtistContent() != null
+                && !artistInfo.getArtistContent().trim().isEmpty()) {
+            String content = artistInfo.getArtistContent().trim();
+            String source = artistInfo.getBioSource() != null ? artistInfo.getBioSource().trim() : "";
+            String displayText = !source.isEmpty() ? (content + "\n\n— " + source) : content;
+            artistBio.setVisibility(View.VISIBLE);
+            artistBio.setText(displayText);
+        } else {
+            artistBio.setVisibility(View.GONE);
         }
     }
 
