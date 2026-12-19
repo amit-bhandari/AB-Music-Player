@@ -29,7 +29,6 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.view.animation.Animation;
 import android.view.animation.AnimationUtils;
-import android.view.animation.ScaleAnimation;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.ImageView;
@@ -121,8 +120,6 @@ public class ActivityInstantLyric extends AppCompatActivity implements RecyclerV
     RecyclerView recyclerView;
     @BindView(R.id.root_view_instant_lyrics)
     View rootView;
-    @BindView(R.id.fab_video)
-    FloatingActionButton watchVideo;
 
     private boolean isLyricsSaved = false;
 
@@ -217,48 +214,6 @@ public class ActivityInstantLyric extends AppCompatActivity implements RecyclerV
 
     }
 
-    private void growShrinkAnimate() {
-        final ScaleAnimation growAnim = new ScaleAnimation(1.0f, 1.15f, 1.0f, 1.15f, Animation.RELATIVE_TO_SELF, 0.5f, Animation.RELATIVE_TO_SELF, 0.5f);
-        final ScaleAnimation shrinkAnim = new ScaleAnimation(1.15f, 1.0f, 1.15f, 1.0f, Animation.RELATIVE_TO_SELF, 0.5f, Animation.RELATIVE_TO_SELF, 0.5f);
-
-        growAnim.setDuration(500);
-        shrinkAnim.setDuration(500);
-
-        watchVideo.setAnimation(growAnim);
-        growAnim.start();
-
-        growAnim.setAnimationListener(new Animation.AnimationListener() {
-            @Override
-            public void onAnimationStart(Animation animation) {
-            }
-
-            @Override
-            public void onAnimationRepeat(Animation animation) {
-            }
-
-            @Override
-            public void onAnimationEnd(Animation animation) {
-                watchVideo.setAnimation(shrinkAnim);
-                shrinkAnim.start();
-            }
-        });
-        shrinkAnim.setAnimationListener(new Animation.AnimationListener() {
-            @Override
-            public void onAnimationStart(Animation animation) {
-            }
-
-            @Override
-            public void onAnimationRepeat(Animation animation) {
-            }
-
-            @Override
-            public void onAnimationEnd(Animation animation) {
-                watchVideo.setAnimation(growAnim);
-                growAnim.start();
-            }
-        });
-    }
-
     @Override
     protected void onSaveInstanceState(@NonNull Bundle savedInstanceState) {
         super.onSaveInstanceState(savedInstanceState);
@@ -277,9 +232,6 @@ public class ActivityInstantLyric extends AppCompatActivity implements RecyclerV
         lyricStatus.setOnClickListener(this);
         saveLyrics.setBackgroundTintList(ColorStateList.valueOf(ColorHelper.getColor(R.color.fab_Colors_lyric_view)));
         saveLyrics.setOnClickListener(this);
-        watchVideo.setBackgroundTintList(ColorStateList.valueOf(ColorHelper.getColor(R.color.fab_Colors_lyric_view)));
-        watchVideo.setOnClickListener(this);
-        growShrinkAnimate();
         findViewById(R.id.root_view_instant_lyrics).setBackgroundDrawable(ColorHelper.getBaseThemeDrawable());
     }
 
@@ -724,7 +676,6 @@ public class ActivityInstantLyric extends AppCompatActivity implements RecyclerV
                 mLyrics = null;
                 updateLyrics(true);
             }
-            case R.id.fab_video -> UtilityFun.LaunchYoutube(this, track + " - " + artist);
         }
     }
 

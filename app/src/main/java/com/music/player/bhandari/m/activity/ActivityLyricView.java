@@ -39,7 +39,6 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.view.animation.Animation;
 import android.view.animation.AnimationUtils;
-import android.view.animation.ScaleAnimation;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.ImageView;
@@ -112,8 +111,6 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
     TextView lyricStatus;
     @BindView(R.id.fab_save_lyrics)
     FloatingActionButton saveLyrics;
-    @BindView(R.id.fab_video)
-    FloatingActionButton watchVideo;
     @BindView(R.id.loading_lyrics_animation)
     AVLoadingIndicatorView lyricLoadAnimation;
     @BindView(R.id.dynamic_lyrics_recycler_view)
@@ -193,54 +190,7 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
         lyricStatus.setOnClickListener(this);
         saveLyrics.setBackgroundTintList(ColorStateList.valueOf(ColorHelper.getWidgetColor()));
         saveLyrics.setOnClickListener(this);
-        watchVideo.setBackgroundTintList(ColorStateList.valueOf(ColorHelper.getWidgetColor()));
-        watchVideo.setOnClickListener(this);
-        watchVideo.setVisibility(View.VISIBLE);
-
-        growShrinkAnimate();
         rootView.setBackgroundColor(ColorHelper.getColor(R.color.blackTransparent));
-    }
-
-    private void growShrinkAnimate() {
-        final ScaleAnimation growAnim = new ScaleAnimation(1.0f, 1.15f, 1.0f, 1.15f, Animation.RELATIVE_TO_SELF, 0.5f, Animation.RELATIVE_TO_SELF, 0.5f);
-        final ScaleAnimation shrinkAnim = new ScaleAnimation(1.15f, 1.0f, 1.15f, 1.0f, Animation.RELATIVE_TO_SELF, 0.5f, Animation.RELATIVE_TO_SELF, 0.5f);
-
-        growAnim.setDuration(500);
-        shrinkAnim.setDuration(500);
-
-        watchVideo.setAnimation(growAnim);
-        growAnim.start();
-
-        growAnim.setAnimationListener(new Animation.AnimationListener() {
-            @Override
-            public void onAnimationStart(Animation animation) {
-            }
-
-            @Override
-            public void onAnimationRepeat(Animation animation) {
-            }
-
-            @Override
-            public void onAnimationEnd(Animation animation) {
-                watchVideo.setAnimation(shrinkAnim);
-                shrinkAnim.start();
-            }
-        });
-        shrinkAnim.setAnimationListener(new Animation.AnimationListener() {
-            @Override
-            public void onAnimationStart(Animation animation) {
-            }
-
-            @Override
-            public void onAnimationRepeat(Animation animation) {
-            }
-
-            @Override
-            public void onAnimationEnd(Animation animation) {
-                watchVideo.setAnimation(growAnim);
-                growAnim.start();
-            }
-        });
     }
 
     @Override
@@ -266,14 +216,6 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
             case R.id.text_view_lyric_status:
                 mLyrics = null;
                 updateLyrics(true);
-                break;
-
-            case R.id.fab_video:
-                if (artistInfo != null && artistInfo.getCorrectedArtist() != null && !artistInfo.getCorrectedArtist().isEmpty()) {
-                    UtilityFun.LaunchYoutube(this, trackTitle + " - " + artistInfo.getCorrectedArtist());
-                } else {
-                    UtilityFun.LaunchYoutube(this, trackTitle + " - " + artist);
-                }
                 break;
         }
     }
