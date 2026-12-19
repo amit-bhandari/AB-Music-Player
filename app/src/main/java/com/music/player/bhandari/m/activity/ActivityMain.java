@@ -1326,12 +1326,14 @@ public class ActivityMain extends AppCompatActivity
     }
 
     private void lyricCardDialog() {
-        String link = FirebaseRemoteConfig.getInstance().getString("sample_lyric_card");
-        if (link == null || link.trim().isEmpty() || link.contains("ab-music.appspot.com/o/temp.jpeg")) {
-            link = SAMPLE_LYRIC_CARD_URL;
-        }
+        String remoteLink = FirebaseRemoteConfig.getInstance().getString("sample_lyric_card");
+        final String initialLink = (remoteLink == null
+                || remoteLink.trim().isEmpty()
+                || remoteLink.contains("firebasestorage.googleapis.com"))
+                ? SAMPLE_LYRIC_CARD_URL
+                : remoteLink.trim();
 
-        MaterialDialog dialog = new MyDialogBuilder(this)
+        final MaterialDialog dialog = new MyDialogBuilder(this)
                 .title(getString(R.string.nav_lyric_cards))
                 .customView(R.layout.lyric_card_dialog, false)
                 //.content(R.string.dialog_lyric_card_content)
@@ -1358,39 +1360,57 @@ public class ActivityMain extends AppCompatActivity
                     }
                 }).build();
 
-        if (dialog.getCustomView() != null) {
-            final ImageView iv = dialog.getCustomView().findViewById(R.id.sample_album_card);
-            final ProgressBar progressBar = dialog.getCustomView().findViewById(R.id.progress_bar);
-
-            Glide.with(this)
-                    .load(link)
-                    .diskCacheStrategy(DiskCacheStrategy.ALL)
-                    .fitCenter()
-                    .listener(new RequestListener<String, GlideDrawable>() {
-                        @Override
-                        public boolean onException(Exception e, String model, Target<GlideDrawable> target, boolean isFirstResource) {
-                            if (progressBar != null) {
-                                progressBar.setVisibility(View.GONE);
-                            }
-                            return false;
-                        }
-
-                        @Override
-                        public boolean onResourceReady(GlideDrawable resource, String model, Target<GlideDrawable> target, boolean isFromMemoryCache, boolean isFirstResource) {
-                            if (progressBar != null) {
-                                progressBar.setVisibility(View.GONE);
-                            }
-                            iv.setVisibility(View.VISIBLE);
-                            return false;
-                        }
-                    })
-                    .into(iv);
-        }
-
         //dialog.getWindow().getAttributes().windowAnimations = R.style.MyAnimation_Window;
 
         dialog.show();
 
+        if (dialog.getCustomView() != null) {
+            final ImageView iv = dialog.getCustomView().findViewById(R.id.sample_album_card);
+            final ProgressBar progressBar = dialog.getCustomView().findViewById(R.id.progress_bar);
+
+            iv.post(() -> {
+                if (isFinishing() || isDestroyed() || !dialog.isShowing()) {
+                    return;
+                }
+                loadSampleLyricCardImage(iv, progressBar, initialLink, !SAMPLE_LYRIC_CARD_URL.equals(initialLink));
+            });
+        }
+    }
+
+    private void loadSampleLyricCardImage(final ImageView iv, final ProgressBar progressBar,
+                                          final String url, final boolean allowFallback) {
+        Glide.with(this)
+                .load(url)
+                .diskCacheStrategy(DiskCacheStrategy.SOURCE)
+                .fitCenter()
+                .listener(new RequestListener<String, GlideDrawable>() {
+                    @Override
+                    public boolean onException(Exception e, String model, Target<GlideDrawable> target, boolean isFirstResource) {
+                        Log.e("ActivityMain", "Failed to load sample lyric card: " + model, e);
+                        if (allowFallback) {
+                            iv.post(() -> {
+                                if (!isFinishing() && !isDestroyed()) {
+                                    loadSampleLyricCardImage(iv, progressBar, SAMPLE_LYRIC_CARD_URL, false);
+                                }
+                            });
+                            return true;
+                        }
+                        if (progressBar != null) {
+                            progressBar.setVisibility(View.GONE);
+                        }
+                        return false;
+                    }
+
+                    @Override
+                    public boolean onResourceReady(GlideDrawable resource, String model, Target<GlideDrawable> target, boolean isFromMemoryCache, boolean isFirstResource) {
+                        if (progressBar != null) {
+                            progressBar.setVisibility(View.GONE);
+                        }
+                        iv.setVisibility(View.VISIBLE);
+                        return false;
+                    }
+                })
+                .into(iv);
     }
 
     private void tryApp() {

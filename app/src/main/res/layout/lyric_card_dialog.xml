@@ -2,7 +2,7 @@
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:orientation="vertical" android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="wrap_content">
 
     <FrameLayout
         android:id="@+id/wrapper"
@@ -10,21 +10,20 @@
         android:layout_height="320dp"
         android:layout_centerHorizontal="true">
 
+        <ImageView
+            android:id="@+id/sample_album_card"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitCenter"
+            android:layout_gravity="center"
+            tools:ignore="ContentDescription" />
+
         <ProgressBar
             android:id="@+id/progress_bar"
             android:layout_margin="10dp"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center" />
-
-        <ImageView
-            android:id="@+id/sample_album_card"
-            android:visibility="invisible"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:scaleType="fitCenter"
-            android:layout_gravity="center"
-            tools:ignore="ContentDescription" />
 
     </FrameLayout>
 
