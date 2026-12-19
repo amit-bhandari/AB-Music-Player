@@ -40,7 +40,7 @@ import java.util.concurrent.Executors;
  */
 
 /**
- * Some things in this class are messed up because of instant lyrics and explore lyrics feature
+ * Some things in this class are messed up because of explore lyrics feature
  * Those were unplanned changes
  * But code works good without any issue
  * If it looks stupid but it works, it ain't stupid
@@ -199,9 +199,9 @@ public class OfflineStorageLyrics {
         }
     }
 
-    //methods for storing and retrieving instant lyrics
-    //unlike lyrics from AB Music, track item will not have id
-    public static Lyrics getInstantLyricsFromDB(TrackItem item) {
+    //methods for storing and retrieving lyrics for external/explored tracks
+    //unlike library tracks in AB Music, these track items use id -1
+    public static Lyrics getExternalLyricsFromDB(TrackItem item) {
         if (item == null) {
             return null;
         }
@@ -245,7 +245,7 @@ public class OfflineStorageLyrics {
         return lyrics;
     }
 
-    public static boolean putInstantLyricsInDB(Lyrics lyrics, TrackItem item) {
+    public static boolean putExternalLyricsInDB(Lyrics lyrics, TrackItem item) {
         if (item == null || lyrics == null) {
             return false;
         }
@@ -296,7 +296,7 @@ public class OfflineStorageLyrics {
 
     /**
      * check if lyrics present in db for given track title and id
-     * this method is used in lyric view and instant lyric screen to determine save or delete action for fab
+     * this method is used in lyric view screen to determine save or delete action for fab
      * @param track
      * @param id
      * @return
@@ -336,7 +336,7 @@ public class OfflineStorageLyrics {
         }
     }
 
-    //clear lyrics based on track title and id =- 1,used in instant lyrics screen
+    //clear lyrics based on track title and id = -1, used in lyric view screen
     public static boolean clearLyricsFromDB(String track) {
 
         SQLiteDatabase db = null;
@@ -387,7 +387,7 @@ public class OfflineStorageLyrics {
 
     }
 
-    //temporary cache for instant lyrics and explore lyrics screens for avoiding repetitive lyric network calls
+    //temporary cache for explore lyrics screen for avoiding repetitive lyric network calls
     //
     private static File getLyricsCacheFile(String track, String artist) {
         String safeTrack = track != null ? track : "";

@@ -102,12 +102,6 @@
         android:key="pref_key_about_setting">
 
         <CheckBoxPreference
-            android:title="@string/title_instant_lyric"
-            android:defaultValue="false"
-            android:key="@string/pref_instant_lyric">
-        </CheckBoxPreference>
-
-        <CheckBoxPreference
             android:defaultValue="false"
             android:title="@string/title_equalizer"
             android:key="@string/pref_prefer_system_equ">

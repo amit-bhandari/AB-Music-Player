@@ -43,7 +43,6 @@ public class Constants {
         String UPDATE_LYRIC_AND_INFO = "com.update.lyric.info";
         String PLAY_PAUSE_UI_UPDATE = "PLAY_PAUSE_UI_UPDATE";
         String CLICK_TO_CANCEL = "com.click.to.cancel";
-        String UPDATE_INSTANT_LYRIC = "com.update.constant.lyric";
         String SECONDARY_ADAPTER_DATA_READY = "com.secondary.data.ready";
     }
 
@@ -63,7 +62,6 @@ public class Constants {
     }
 
     public interface NOTIFICATION_ID {
-        int INSTANT_LYRICS = 102;
         int FOREGROUND_SERVICE = 101;
         int BATCH_DOWNLOADER = 99;
         int FCM = 98;
