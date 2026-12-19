@@ -86,7 +86,6 @@ import com.google.android.material.navigation.NavigationView;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.tabs.TabLayout;
 import com.google.firebase.analytics.FirebaseAnalytics;
-import com.google.firebase.remoteconfig.FirebaseRemoteConfig;
 import com.music.player.bhandari.m.MyApp;
 import com.music.player.bhandari.m.R;
 import com.music.player.bhandari.m.UIElementHelper.ColorHelper;
@@ -1326,12 +1325,7 @@ public class ActivityMain extends AppCompatActivity
     }
 
     private void lyricCardDialog() {
-        String link = FirebaseRemoteConfig.getInstance().getString("sample_lyric_card");
-        if (link == null || link.trim().isEmpty() || link.contains("ab-music.appspot.com/o/temp.jpeg")) {
-            link = SAMPLE_LYRIC_CARD_URL;
-        }
-
-        MaterialDialog dialog = new MyDialogBuilder(this)
+        final MaterialDialog dialog = new MyDialogBuilder(this)
                 .title(getString(R.string.nav_lyric_cards))
                 .customView(R.layout.lyric_card_dialog, false)
                 //.content(R.string.dialog_lyric_card_content)
@@ -1358,39 +1352,44 @@ public class ActivityMain extends AppCompatActivity
                     }
                 }).build();
 
-        if (dialog.getCustomView() != null) {
-            final ImageView iv = dialog.getCustomView().findViewById(R.id.sample_album_card);
-            final ProgressBar progressBar = dialog.getCustomView().findViewById(R.id.progress_bar);
-
-            Glide.with(this)
-                    .load(link)
-                    .diskCacheStrategy(DiskCacheStrategy.ALL)
-                    .fitCenter()
-                    .listener(new RequestListener<String, GlideDrawable>() {
-                        @Override
-                        public boolean onException(Exception e, String model, Target<GlideDrawable> target, boolean isFirstResource) {
-                            if (progressBar != null) {
-                                progressBar.setVisibility(View.GONE);
-                            }
-                            return false;
-                        }
-
-                        @Override
-                        public boolean onResourceReady(GlideDrawable resource, String model, Target<GlideDrawable> target, boolean isFromMemoryCache, boolean isFirstResource) {
-                            if (progressBar != null) {
-                                progressBar.setVisibility(View.GONE);
-                            }
-                            iv.setVisibility(View.VISIBLE);
-                            return false;
-                        }
-                    })
-                    .into(iv);
-        }
-
         //dialog.getWindow().getAttributes().windowAnimations = R.style.MyAnimation_Window;
 
         dialog.show();
 
+        if (dialog.getCustomView() != null) {
+            final ImageView iv = dialog.getCustomView().findViewById(R.id.sample_album_card);
+            final ProgressBar progressBar = dialog.getCustomView().findViewById(R.id.progress_bar);
+
+            iv.post(() -> {
+                if (isFinishing() || isDestroyed() || !dialog.isShowing()) {
+                    return;
+                }
+                Glide.with(this)
+                        .load(SAMPLE_LYRIC_CARD_URL)
+                        .diskCacheStrategy(DiskCacheStrategy.SOURCE)
+                        .fitCenter()
+                        .listener(new RequestListener<String, GlideDrawable>() {
+                            @Override
+                            public boolean onException(Exception e, String model, Target<GlideDrawable> target, boolean isFirstResource) {
+                                Log.e("ActivityMain", "Failed to load sample lyric card: " + model, e);
+                                if (progressBar != null) {
+                                    progressBar.setVisibility(View.GONE);
+                                }
+                                return false;
+                            }
+
+                            @Override
+                            public boolean onResourceReady(GlideDrawable resource, String model, Target<GlideDrawable> target, boolean isFromMemoryCache, boolean isFirstResource) {
+                                if (progressBar != null) {
+                                    progressBar.setVisibility(View.GONE);
+                                }
+                                iv.setVisibility(View.VISIBLE);
+                                return false;
+                            }
+                        })
+                        .into(iv);
+            });
+        }
     }
 
     private void tryApp() {
