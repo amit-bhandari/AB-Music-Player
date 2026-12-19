@@ -54,8 +54,6 @@ import com.music.player.bhandari.m.UIElementHelper.recyclerviewHelper.OnStartDra
 import com.music.player.bhandari.m.UIElementHelper.recyclerviewHelper.SimpleItemTouchHelperCallback;
 import com.music.player.bhandari.m.model.Constants;
 import com.music.player.bhandari.m.model.MusicLibrary;
-
-import com.music.player.bhandari.m.service.NotificationListenerService;
 import com.music.player.bhandari.m.service.PlayerService;
 import com.music.player.bhandari.m.utils.UtilityFun;
 
@@ -252,31 +250,7 @@ public class ActivitySettings extends AppCompatActivity {
         final String LIST = "List View";
         final String GRID = "Grid View";
 
-        private CheckBoxPreference instantLyricStatus;
-
         private ItemTouchHelper mItemTouchHelper;
-
-        @Override
-        public void onResume() {
-            super.onResume();
-
-            if (Build.VERSION.SDK_INT > Build.VERSION_CODES.JELLY_BEAN_MR2) {
-                setInstantLyricStatus();
-            }
-
-        }
-
-        private void setInstantLyricStatus() {
-            if (instantLyricStatus != null) {
-                if (NotificationListenerService.isListeningAuthorized(MyApp.getContext())) {
-                    MyApp.getPref().edit().putBoolean(getString(R.string.pref_instant_lyric), true).apply();
-                    instantLyricStatus.setChecked(true);
-                } else {
-                    MyApp.getPref().edit().putBoolean(getString(R.string.pref_instant_lyric), false).apply();
-                    instantLyricStatus.setChecked(false);
-                }
-            }
-        }
 
         @Override
         public void onCreate(final Bundle savedInstanceState) {
@@ -524,52 +498,6 @@ public class ActivitySettings extends AppCompatActivity {
 
                 return false;
             });
-
-            instantLyricStatus = (CheckBoxPreference) findPreference(getString(R.string.pref_instant_lyric));
-            if (Build.VERSION.SDK_INT > Build.VERSION_CODES.JELLY_BEAN_MR2) {
-                // instant lyric
-                instantLyricStatus.setOnPreferenceChangeListener((preference, newValue) -> {
-
-                    String pos_text;
-                    if (((boolean) newValue)) {
-                        pos_text = getString(R.string.turn_on);
-                    } else {
-                        pos_text = getString(R.string.turn_off);
-                    }
-
-                    MaterialDialog dialog = new MyDialogBuilder(getActivity())
-                            .title(R.string.instant_lyrics_title)
-                            .content(R.string.instant_lyrics_content)
-                            .positiveText(pos_text)
-                            .negativeText(getString(R.string.cancel))
-                            .onPositive((dialog1, which) -> {
-                                if (((boolean) newValue)) {
-                                    Intent intent = new Intent(
-                                            "android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS");
-                                    startActivity(intent);
-                                    Toast.makeText(MyApp.getContext(), "Click on AB Music to enable!",
-                                            Toast.LENGTH_LONG).show();
-                                } else {
-                                    Intent intent = new Intent(
-                                            "android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS");
-                                    startActivity(intent);
-                                    Toast.makeText(MyApp.getContext(), "Click on AB Music to disable!",
-                                            Toast.LENGTH_LONG).show();
-                                }
-                            })
-                            .build();
-
-                    dialog.show();
-
-                    return false;
-                });
-            } else {
-                instantLyricStatus.setOnPreferenceChangeListener((preference, newValue) -> {
-                    Toast.makeText(getActivity(), "Feature is only available on Jelly Bean MR2 and above!",
-                            Toast.LENGTH_LONG).show();
-                    return false;
-                });
-            }
 
             // shake
             Preference shakeAction = findPreference(getString(R.string.pref_shake_action));

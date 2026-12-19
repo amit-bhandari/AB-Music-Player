@@ -117,7 +117,7 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
     AVLoadingIndicatorView lyricLoadAnimation;
     @BindView(R.id.dynamic_lyrics_recycler_view)
     RecyclerView recyclerView;
-    @BindView(R.id.root_view_instant_lyrics)
+    @BindView(R.id.root_view_lyric_view)
     View rootView;
 
     private ActionMode actionMode;
@@ -156,7 +156,7 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
                 setTheme(R.style.AppThemeLight);
                 break;
         }
-        setContentView(R.layout.activity_instant_lyrics);
+        setContentView(R.layout.activity_lyric_view);
         ButterKnife.bind(this);
 
         Toolbar toolbar = findViewById(R.id.toolbar_);
@@ -367,14 +367,14 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
                 item.setArtist(currentArtist);
                 item.setTitle(currentTrack);
                 item.setId(-1);
-                if (OfflineStorageLyrics.putInstantLyricsInDB(currentLyrics, item)) {
+                if (OfflineStorageLyrics.putExternalLyricsInDB(currentLyrics, item)) {
                     boolean presentInDb = OfflineStorageLyrics.isLyricsPresentInDB(currentTrack, -1);
                     applySavedStateOnUiThread(presentInDb, generation, getString(R.string.lyrics_saved), currentLyrics, true);
                 } else {
-                    showSnackbarForGeneration(getString(R.string.error_saving_instant_lyrics), generation);
+                    showSnackbarForGeneration(getString(R.string.error_saving_lyrics), generation);
                 }
             } else {
-                showSnackbarForGeneration(getString(R.string.error_saving_instant_lyrics), generation);
+                showSnackbarForGeneration(getString(R.string.error_saving_lyrics), generation);
             }
         }
     }
@@ -383,12 +383,12 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
                                            final int generation,
                                            @Nullable final String snackbarMessage,
                                            @Nullable final Lyrics savedLyrics,
-                                           final boolean updateTrackIdToInstant) {
+                                           final boolean updateTrackIdToExternal) {
         handler.post(() -> {
             if (isFinishing() || isDestroyed() || generation != searchGeneration) {
                 return;
             }
-            if (updateTrackIdToInstant && savedLyrics != null) {
+            if (updateTrackIdToExternal && savedLyrics != null) {
                 savedLyrics.setTrackId(-1);
             }
             isLyricsSaved = saved;
@@ -754,7 +754,7 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
 
         //check in offline storage
         //for saved lyrics
-        Lyrics dbLyrics = OfflineStorageLyrics.getInstantLyricsFromDB(item);
+        Lyrics dbLyrics = OfflineStorageLyrics.getExternalLyricsFromDB(item);
         if (matchesCurrentTrack(dbLyrics)) {
             mLyrics = dbLyrics;
             onLyricsDownloaded(mLyrics);

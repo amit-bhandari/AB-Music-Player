@@ -77,8 +77,8 @@ public class LyricsViewAdapter extends RecyclerView.Adapter<LyricsViewAdapter.My
         dictionary.clear();
 
 
-        //ignore null pointer expcetion
-        //happens when service is not started and instant lyric started
+        //ignore null pointer exception
+        //happens when player service is not bound yet
         try {
             mCurrentTime = MyApp.getService().getCurrentTrackProgress();
         } catch (NullPointerException ignored) {

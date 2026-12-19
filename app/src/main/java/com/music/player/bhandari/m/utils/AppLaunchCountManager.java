@@ -123,25 +123,6 @@ public class AppLaunchCountManager {
         return prefs.getLong("launch_count_now_playing", -1);
     }
 
-    public static void instantLyricsLaunched() {
-        SharedPreferences prefs = MyApp.getContext().getSharedPreferences("apprater", 0);
-        SharedPreferences.Editor editor = prefs.edit();
-
-        // Increment launch counter
-        long launch_count = prefs.getLong("launch_count_instantLyrics", 0) + 1;
-        editor.putLong("launch_count_instantLyrics", launch_count);
-
-        editor.apply();
-    }
-
-    public static long getInstantLyricsCount() {
-        SharedPreferences prefs = MyApp.getContext().getSharedPreferences("apprater", 0);
-        if (prefs == null) {
-            return -1;
-        }
-        return prefs.getLong("launch_count_instantLyrics", -1);
-    }
-
     public static boolean isEligibleForInterstialAd() {
         SharedPreferences prefs = MyApp.getContext().getSharedPreferences("apprater", 0);
         Long date_firstLaunch = prefs.getLong("date_firstlaunch", 0);
