@@ -5,12 +5,14 @@
     android:layout_height="match_parent"
     android:clipToPadding="false"
     android:fadeScrollbars="true"
+    android:paddingStart="5dp"
+    android:paddingTop="5dp"
+    android:paddingEnd="5dp"
     android:paddingBottom="@dimen/bottom_offset_dp">
 
     <androidx.cardview.widget.CardView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_margin="5dp"
         app:cardBackgroundColor="@color/blackTransparentLighter"
         app:cardCornerRadius="5dp">
 
