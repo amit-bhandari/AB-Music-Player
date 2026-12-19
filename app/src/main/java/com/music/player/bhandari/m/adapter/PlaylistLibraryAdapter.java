@@ -82,7 +82,9 @@ public class PlaylistLibraryAdapter extends RecyclerView.Adapter<PlaylistLibrary
     }
 
     public void refreshPlaylistList() {
-        headers = PlaylistManager.getInstance(MyApp.getContext()).getSystemPlaylistsList();
+        PlaylistManager playlistManager = PlaylistManager.getInstance(MyApp.getContext());
+        headers = playlistManager.getSystemPlaylistsList();
+        headers.addAll(playlistManager.getUserCreatedPlaylistList());
         notifyDataSetChanged();
     }
 
