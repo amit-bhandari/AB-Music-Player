@@ -27,6 +27,7 @@ import android.view.KeyEvent;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.WindowManager;
 import android.view.animation.Animation;
@@ -365,6 +366,17 @@ public class ActivityNowPlaying extends AppCompatActivity implements
                 Log.v(Constants.L_TAG + "wow", "selected " + position);
 
                 selectedPageIndex = position;
+                if (viewPagerAdapter != null && viewPagerAdapter.getCount() > Constants.EXIT_NOW_PLAYING_AT.ARTIST_FRAG) {
+                    Fragment artistFragment = viewPagerAdapter.getItem(Constants.EXIT_NOW_PLAYING_AT.ARTIST_FRAG);
+                    if (artistFragment instanceof FragmentArtistInfo) {
+                        if (position == Constants.EXIT_NOW_PLAYING_AT.ARTIST_FRAG) {
+                            ((FragmentArtistInfo) artistFragment).onPageBecameVisible();
+                        } else {
+                            ((FragmentArtistInfo) artistFragment).onPageBecameHidden();
+                        }
+                    }
+                }
+
                 // display disclaimer if not accepted already
                 if (position == Constants.EXIT_NOW_PLAYING_AT.LYRICS_FRAG && !MyApp.getPref().getBoolean(getString(R.string.pref_disclaimer_accepted), false)) {
                     showDisclaimerDialog();
@@ -383,9 +395,10 @@ public class ActivityNowPlaying extends AppCompatActivity implements
 
             }
         });
-        viewPager.setOffscreenPageLimit(1);
+        viewPager.setOffscreenPageLimit(2);
         setupViewPager(viewPager);
         // set current item to disc
+        selectedPageIndex = Constants.EXIT_NOW_PLAYING_AT.DISC_FRAG;
         viewPager.setCurrentItem(Constants.EXIT_NOW_PLAYING_AT.DISC_FRAG, true);
 
         // display current play queue header
@@ -485,9 +498,16 @@ public class ActivityNowPlaying extends AppCompatActivity implements
         dialog.show();
     }
 
+    public boolean isArtistBioPageSelected() {
+        return viewPager != null && viewPager.getCurrentItem() == Constants.EXIT_NOW_PLAYING_AT.ARTIST_FRAG;
+    }
+
     private void setupViewPager(ViewPager viewPager) {
 
         viewPagerAdapter = new ActivityNowPlaying.ViewPagerAdapter(getSupportFragmentManager());
+
+        FragmentArtistInfo fragmentArtistInfo = new FragmentArtistInfo();
+        viewPagerAdapter.addFragment(fragmentArtistInfo, "Artist");
 
         FragmentAlbumArt fragmentAlbumArt = new FragmentAlbumArt();
         viewPagerAdapter.addFragment(fragmentAlbumArt, "Disc");
@@ -1733,6 +1753,16 @@ public class ActivityNowPlaying extends AppCompatActivity implements
         @Override
         public Fragment getItem(int position) {
             return mFragmentList.get(position);
+        }
+
+        @NonNull
+        @Override
+        public Object instantiateItem(@NonNull ViewGroup container, int position) {
+            Fragment fragment = (Fragment) super.instantiateItem(container, position);
+            if (position >= 0 && position < mFragmentList.size()) {
+                mFragmentList.set(position, fragment);
+            }
+            return fragment;
         }
 
         @Override

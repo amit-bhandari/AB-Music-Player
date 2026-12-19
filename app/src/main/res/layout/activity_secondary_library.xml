@@ -93,10 +93,23 @@
             android:background="@drawable/border_2dp"
             android:visibility="gone">
 
+            <com.music.player.bhandari.m.customViews.ExpandableTextView
+                android:id="@+id/artistBio"
+                android:layout_width="fill_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_marginTop="10dp"
+                android:layout_marginEnd="10dp"
+                android:paddingTop="20dp"
+                android:textColor="@color/primary_text_color"
+                android:textSize="15sp"
+                android:visibility="gone" />
+
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/albumsInArtistFrag"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_below="@+id/artistBio"
                 android:background="@color/colorTransparent"
                 android:fadeScrollbars="true"
                 android:isScrollContainer="true"
