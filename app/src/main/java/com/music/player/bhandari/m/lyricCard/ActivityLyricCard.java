@@ -1,15 +1,21 @@
 package com.music.player.bhandari.m.lyricCard;
 
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.media.MediaScannerConnection;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.provider.MediaStore;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -59,6 +65,8 @@ import com.music.player.bhandari.m.utils.UtilityFun;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -461,9 +469,9 @@ public class ActivityLyricCard extends AppCompatActivity implements View.OnTouch
                 break;
 
             case R.id.action_save:
-                File f = createImageFile(false);
-                if (f != null) {
-                    Toast.makeText(this, "Lyric card is saved at " + f.getAbsolutePath(), Toast.LENGTH_SHORT).show();
+                String savedPath = saveCardToGallery();
+                if (savedPath != null) {
+                    Toast.makeText(this, "Lyric card is saved at " + savedPath, Toast.LENGTH_SHORT).show();
                 }
                 break;
 
@@ -480,46 +488,140 @@ public class ActivityLyricCard extends AppCompatActivity implements View.OnTouch
         return super.onOptionsItemSelected(item);
     }
 
-    private File createImageFile(Boolean temp) {
-        dragView.destroyDrawingCache();  //if not done, image is going to be overridden every time
-        dragView.setDrawingCacheEnabled(true);
-        Bitmap bitmap = dragView.getDrawingCache();
+    @Nullable
+    private Bitmap captureLyricCardBitmap() {
+        int width = dragView.getWidth();
+        int height = dragView.getHeight();
+        if (width <= 0 || height <= 0) {
+            return null;
+        }
+        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        dragView.draw(canvas);
+        return bitmap;
+    }
 
-        File dir = new File(Environment.getExternalStorageDirectory().toString() + "/abmusic");
-        dir.mkdirs();
-
-        String fileName = "temp.jpeg";
-        if (!temp) {
-            fileName = UUID.randomUUID().toString() + ".jpeg";
+    @Nullable
+    private String saveCardToGallery() {
+        Bitmap bitmap = captureLyricCardBitmap();
+        if (bitmap == null) {
+            Toast.makeText(this, "Error saving card on storage", Toast.LENGTH_SHORT).show();
+            return null;
         }
 
-        File lyricCardFile = new File(dir, fileName);
-        if (lyricCardFile.exists()) lyricCardFile.delete();
-
+        String fileName = "lyric_card_" + UUID.randomUUID().toString() + ".jpg";
         try {
-            FileOutputStream stream = new FileOutputStream(lyricCardFile);
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 100, stream);
-            stream.flush();
-            stream.close();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ContentResolver resolver = getContentResolver();
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.Images.Media.DISPLAY_NAME, fileName);
+                values.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+                values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + File.separator + "ABMusic");
+                values.put(MediaStore.Images.Media.IS_PENDING, 1);
+
+                Uri uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+                if (uri == null) {
+                    throw new IOException("Failed to create MediaStore entry");
+                }
+                try {
+                    try (OutputStream stream = resolver.openOutputStream(uri)) {
+                        if (stream == null) {
+                            throw new IOException("Failed to open output stream");
+                        }
+                        if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 100, stream)) {
+                            throw new IOException("Failed to compress bitmap");
+                        }
+                        stream.flush();
+                    }
+                    values.clear();
+                    values.put(MediaStore.Images.Media.IS_PENDING, 0);
+                    resolver.update(uri, values, null, null);
+                    return "Pictures/ABMusic/" + fileName;
+                } catch (Exception e) {
+                    resolver.delete(uri, null, null);
+                    throw e;
+                }
+            } else {
+                File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "ABMusic");
+                boolean isPublicDir = dir.exists() || dir.mkdirs();
+                if (!isPublicDir) {
+                    dir = getExternalFilesDir(Environment.DIRECTORY_PICTURES);
+                    if (dir == null || (!dir.exists() && !dir.mkdirs())) {
+                        throw new IOException("Unable to create output directory");
+                    }
+                }
+                File lyricCardFile = new File(dir, fileName);
+                try (FileOutputStream stream = new FileOutputStream(lyricCardFile)) {
+                    if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 100, stream)) {
+                        throw new IOException("Failed to compress bitmap");
+                    }
+                    stream.flush();
+                } catch (Exception e) {
+                    if (lyricCardFile.exists()) {
+                        lyricCardFile.delete();
+                    }
+                    throw e;
+                }
+                if (isPublicDir) {
+                    MediaScannerConnection.scanFile(
+                            this,
+                            new String[]{lyricCardFile.getAbsolutePath()},
+                            new String[]{"image/jpeg"},
+                            null
+                    );
+                }
+                return lyricCardFile.getAbsolutePath();
+            }
         } catch (Exception e) {
-            Log.d("ActivityLyricCard", "shareCard: " + e.getLocalizedMessage());
-            Toast.makeText(this, "Error saving card on storage ", Toast.LENGTH_SHORT).show();
+            Log.d("ActivityLyricCard", "saveCardToGallery: " + e.getLocalizedMessage());
+            Toast.makeText(this, "Error saving card on storage", Toast.LENGTH_SHORT).show();
+            return null;
+        } finally {
+            bitmap.recycle();
         }
-        return lyricCardFile;
+    }
+
+    @Nullable
+    private File createShareImageFile() {
+        Bitmap bitmap = captureLyricCardBitmap();
+        if (bitmap == null) {
+            Toast.makeText(this, "Error saving card on storage", Toast.LENGTH_SHORT).show();
+            return null;
+        }
+
+        File lyricCardFile = new File(getCacheDir(), "shared_lyric_card.jpg");
+        try (FileOutputStream stream = new FileOutputStream(lyricCardFile)) {
+            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 100, stream)) {
+                throw new IOException("Failed to compress bitmap");
+            }
+            stream.flush();
+            return lyricCardFile;
+        } catch (Exception e) {
+            if (lyricCardFile.exists()) {
+                lyricCardFile.delete();
+            }
+            Log.d("ActivityLyricCard", "createShareImageFile: " + e.getLocalizedMessage());
+            Toast.makeText(this, "Error saving card on storage", Toast.LENGTH_SHORT).show();
+            return null;
+        } finally {
+            bitmap.recycle();
+        }
     }
 
     private void shareCard() {
-        File lyricCardFile = createImageFile(true);
+        File lyricCardFile = createShareImageFile();
         if (lyricCardFile == null) return;
         try {
             Intent share = new Intent(Intent.ACTION_SEND);
-            share.setType("image/*");
+            share.setType("image/jpeg");
             share.putExtra(Intent.EXTRA_STREAM
                     , FileProvider.getUriForFile(this, getApplicationContext().getPackageName() + "com.bhandari.music.provider", lyricCardFile));
             share.putExtra(Intent.EXTRA_TEXT, getString(R.string.share_lyric_card_extra_text));
+            share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(Intent.createChooser(share, "Share Lyric Card"));
         } catch (Exception e) {
-            Toast.makeText(this, "Error while sharing, lyric card is saved at " + lyricCardFile.getAbsolutePath(), Toast.LENGTH_LONG).show();
+            Log.d("ActivityLyricCard", "shareCard: " + e.getLocalizedMessage());
+            Toast.makeText(this, "Error while sharing lyric card", Toast.LENGTH_LONG).show();
         }
     }
 
