@@ -260,6 +260,10 @@
             android:screenOrientation="portrait">
         </activity>
 
+        <activity
+            android:name="com.canhub.cropper.CropImageActivity"
+            android:theme="@style/Theme.AppCompat" />
+
     </application>
 
 </manifest>
