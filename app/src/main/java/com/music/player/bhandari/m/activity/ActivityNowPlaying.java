@@ -48,6 +48,9 @@ import androidx.annotation.RequiresApi;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.content.FileProvider;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentPagerAdapter;
@@ -192,6 +195,10 @@ public class ActivityNowPlaying extends AppCompatActivity implements
     float yControl;
     float toolbarHeight;
 
+    private int queueHandleHeight = 0;
+    private int queueTopInset = 0;
+    private int queueBottomInset = 0;
+
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -289,41 +296,9 @@ public class ActivityNowPlaying extends AppCompatActivity implements
             }
         });
 
-        final View playQueueHandle = findViewById(R.id.handle_current_queue);
-        playQueueHandle.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
-            @Override
-            public void onGlobalLayout() {
-                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.JELLY_BEAN) {
-                    playQueueHandle.getViewTreeObserver().removeGlobalOnLayoutListener(this);
-                } else {
-                    playQueueHandle.getViewTreeObserver().removeOnGlobalLayoutListener(this);
-                }
-                ; // height is ready
+        setupSlidingPanelInsets();
 
-                // Get bottom navigation bar height from window insets
-                int bottomInset = 0;
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    bottomInset = rootView.getRootWindowInsets() != null
-                            ? rootView.getRootWindowInsets().getSystemWindowInsetBottom()
-                            : 0;
-                }
-
-                // Set panel height = handle height + bottom navigation bar height
-                slidingUpPanelLayout.setPanelHeight(playQueueHandle.getHeight() + bottomInset);
-                slidingUpPanelLayout.setScrollableView(mRecyclerView);
-            }
-        });
-
-        slidingUpPanelLayout.addPanelSlideListener(new SlidingUpPanelLayout.PanelSlideListener() {
-            @Override
-            public void onPanelSlide(View panel, float slideOffset) {
-                if (slideOffset > 0.99) {
-                    playQueueHandle.setVisibility(View.INVISIBLE);
-                } else {
-                    playQueueHandle.setVisibility(View.VISIBLE);
-                }
-            }
-
+        slidingUpPanelLayout.addPanelSlideListener(new SlidingUpPanelLayout.SimplePanelSlideListener() {
             @Override
             public void onPanelStateChanged(View panel, SlidingUpPanelLayout.PanelState previousState,
                     SlidingUpPanelLayout.PanelState newState) {
@@ -419,6 +394,97 @@ public class ActivityNowPlaying extends AppCompatActivity implements
             setupSharedElementTransitions();
         }
 
+    }
+
+    private void setupSlidingPanelInsets() {
+        final View playQueueHandle = findViewById(R.id.handle_current_queue);
+        final View playQueueRoot = findViewById(R.id.root_view_current_playlist);
+        if (playQueueHandle != null) {
+            playQueueHandle.setVisibility(View.VISIBLE);
+        }
+        final int initialRecyclerBottomPadding =
+                mRecyclerView != null ? mRecyclerView.getPaddingBottom() : 0;
+        if (mRecyclerView != null) {
+            mRecyclerView.setClipToPadding(false);
+            slidingUpPanelLayout.setScrollableView(mRecyclerView);
+        }
+
+        final Runnable applyInsets = () -> {
+            if (isFinishing() || isDestroyed() || slidingUpPanelLayout == null) {
+                return;
+            }
+            if (playQueueRoot != null
+                    && playQueueRoot.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams lp =
+                        (ViewGroup.MarginLayoutParams) playQueueRoot.getLayoutParams();
+                if (lp.topMargin != queueTopInset) {
+                    lp.topMargin = queueTopInset;
+                    playQueueRoot.setLayoutParams(lp);
+                }
+            }
+
+            if (mRecyclerView != null) {
+                int targetBottomPadding = initialRecyclerBottomPadding + queueBottomInset;
+                if (mRecyclerView.getPaddingBottom() != targetBottomPadding) {
+                    mRecyclerView.setPadding(
+                            mRecyclerView.getPaddingLeft(),
+                            mRecyclerView.getPaddingTop(),
+                            mRecyclerView.getPaddingRight(),
+                            targetBottomPadding);
+                }
+            }
+
+            if (queueHandleHeight > 0) {
+                int targetPanelHeight = queueHandleHeight + queueBottomInset;
+                if (slidingUpPanelLayout.getPanelHeight() != targetPanelHeight) {
+                    slidingUpPanelLayout.setPanelHeight(targetPanelHeight);
+                }
+            }
+        };
+
+        ViewCompat.setOnApplyWindowInsetsListener(slidingUpPanelLayout, (view, windowInsets) -> {
+            Insets topInsets = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.statusBars() | WindowInsetsCompat.Type.displayCutout());
+            Insets navBarInsets = windowInsets.getInsets(WindowInsetsCompat.Type.navigationBars());
+
+            queueTopInset = topInsets.top;
+            queueBottomInset = navBarInsets.bottom;
+            applyInsets.run();
+
+            // Return insets unconsumed so toolbar_ (fitsSystemWindows="true") still receives top insets.
+            return windowInsets;
+        });
+
+        if (playQueueHandle != null) {
+            playQueueHandle.addOnLayoutChangeListener((v, left, top, right, bottom,
+                    oldLeft, oldTop, oldRight, oldBottom) -> {
+                int newHeight = bottom - top;
+                if (newHeight > 0 && newHeight != queueHandleHeight) {
+                    queueHandleHeight = newHeight;
+                    if (slidingUpPanelLayout.isInLayout()) {
+                        slidingUpPanelLayout.post(applyInsets);
+                    } else {
+                        applyInsets.run();
+                    }
+                }
+            });
+        }
+
+        if (slidingUpPanelLayout.isAttachedToWindow()) {
+            ViewCompat.requestApplyInsets(slidingUpPanelLayout);
+        } else {
+            slidingUpPanelLayout.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(@NonNull View v) {
+                    v.removeOnAttachStateChangeListener(this);
+                    ViewCompat.requestApplyInsets(v);
+                }
+
+                @Override
+                public void onViewDetachedFromWindow(@NonNull View v) {
+                }
+            });
+        }
     }
 
     @RequiresApi(api = Build.VERSION_CODES.LOLLIPOP)

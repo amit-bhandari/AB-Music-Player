@@ -272,7 +272,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:layout_below="@+id/play_queue_title"
-                android:background="?android:selectableItemBackground" />
+                android:background="?android:selectableItemBackground"
+                android:clipToPadding="false" />
 
         </RelativeLayout>
 
