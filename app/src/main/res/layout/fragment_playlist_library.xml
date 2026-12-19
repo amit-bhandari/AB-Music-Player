@@ -1,28 +1,24 @@
-<LinearLayout xmlns:tools="http://schemas.android.com/tools"
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/fragment_library_root_view"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    android:orientation="vertical"
-    xmlns:app="http://schemas.android.com/apk/res-auto">
+    android:clipToPadding="false"
+    android:fadeScrollbars="true"
+    android:paddingBottom="@dimen/bottom_offset_dp">
 
     <androidx.cardview.widget.CardView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        app:cardBackgroundColor="@color/blackTransparentLighter"
         android:layout_margin="5dp"
+        app:cardBackgroundColor="@color/blackTransparentLighter"
         app:cardCornerRadius="5dp">
 
-
-            <androidx.recyclerview.widget.RecyclerView xmlns:android="http://schemas.android.com/apk/res/android"
-                xmlns:app="http://schemas.android.com/apk/res-auto"
-                android:id="@+id/recyclerViewSystemPlaylist"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:fadeScrollbars="true"
-                app:layout_behavior="@string/appbar_scrolling_view_behavior" />
-
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/recyclerViewSystemPlaylist"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
 
     </androidx.cardview.widget.CardView>
 
-</LinearLayout>
+</androidx.core.widget.NestedScrollView>
