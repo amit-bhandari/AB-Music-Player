@@ -183,22 +183,16 @@ public class ActivityPermissionSeek extends AppCompatActivity {
 
         final FirebaseRemoteConfig mRemoteConfig = FirebaseRemoteConfig.getInstance();
         FirebaseRemoteConfigSettings remoteConfigSettings = new FirebaseRemoteConfigSettings.Builder()
-                .setMinimumFetchIntervalInSeconds(60)
+                .setMinimumFetchIntervalInSeconds(3600)
                 .build();
         mRemoteConfig.setConfigSettingsAsync(remoteConfigSettings);
         mRemoteConfig.setDefaultsAsync(R.xml.remote_config_defaults);
 
-        // cache expiration in seconds
-        long cacheExpiration = 3600L;   //1 hour
-
-        // fetch
-        mRemoteConfig.fetch(cacheExpiration)
-                .addOnCompleteListener(this, task -> {
+        mRemoteConfig.fetchAndActivate()
+                .addOnCompleteListener(task -> {
                     Log.d("ActivityPermissionSeek", "onComplete: ");
                     if (task.isSuccessful()) {
-                        mRemoteConfig.fetchAndActivate();
-
-                        final String message = FirebaseRemoteConfig.getInstance().getString("developer_message");
+                        final String message = mRemoteConfig.getString("developer_message");
 
                         //new developer message, update UI
                         if (!MyApp.getPref().getString("developer_message", "").equals(message)) {

@@ -30,7 +30,6 @@ import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewTreeObserver;
 import android.view.animation.Animation;
 import android.view.animation.AnimationUtils;
 import android.view.inputmethod.InputMethodManager;
@@ -68,7 +67,6 @@ import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.load.resource.drawable.GlideDrawable;
 import com.bumptech.glide.request.RequestListener;
 import com.bumptech.glide.request.animation.GlideAnimation;
-import com.bumptech.glide.request.target.GlideDrawableImageViewTarget;
 import com.bumptech.glide.request.target.SimpleTarget;
 import com.bumptech.glide.request.target.Target;
 import com.bumptech.glide.signature.StringSignature;
@@ -140,6 +138,7 @@ public class ActivityMain extends AppCompatActivity
     final static String GITHUB = "https://github.com/amit-bhandari/AB-Music-Player";
     final static String INSTA_WEBSITE = "https://www.instagram.com/ab_music__/?hl=en";
     final static String LYRIC_CARD_GIF = "https://media.giphy.com/media/2w6JlMibDu9ZL9xVuB/giphy.gif";
+    final static String SAMPLE_LYRIC_CARD_URL = "https://amit-bhandari.github.io/photos/app-assets/lyric_card.webp";
     final static String AB_REMOTE_WALL_URL = "https://play.google.com/store/apps/details?id=in.thetechguru.walle.remote.abremotewallpaperchanger&hl=en";
 
     private long mLastClickTime = 0;
@@ -1327,8 +1326,10 @@ public class ActivityMain extends AppCompatActivity
     }
 
     private void lyricCardDialog() {
-        final String link = FirebaseRemoteConfig.getInstance().getString("sample_lyric_card");
-        System.out.println("AMIT " + link);
+        String link = FirebaseRemoteConfig.getInstance().getString("sample_lyric_card");
+        if (link == null || link.trim().isEmpty() || link.contains("ab-music.appspot.com/o/temp.jpeg")) {
+            link = SAMPLE_LYRIC_CARD_URL;
+        }
 
         MaterialDialog dialog = new MyDialogBuilder(this)
                 .title(getString(R.string.nav_lyric_cards))
@@ -1359,31 +1360,31 @@ public class ActivityMain extends AppCompatActivity
 
         if (dialog.getCustomView() != null) {
             final ImageView iv = dialog.getCustomView().findViewById(R.id.sample_album_card);
-
-            iv.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
-                @Override
-                public void onGlobalLayout() {
-                    Log.d("Tag", "lyricCardDialog: width " + iv.getMeasuredWidth());
-                    ViewGroup.LayoutParams params = iv.getLayoutParams();
-                    params.width = iv.getMeasuredWidth();
-                    params.height = iv.getMeasuredWidth();
-                    // existing height is ok as is, no need to edit it
-                    iv.setLayoutParams(params);
-                    iv.getViewTreeObserver().removeGlobalOnLayoutListener(this);
-                }
-            });
+            final ProgressBar progressBar = dialog.getCustomView().findViewById(R.id.progress_bar);
 
             Glide.with(this)
                     .load(link)
                     .diskCacheStrategy(DiskCacheStrategy.ALL)
-                    //.centerCrop()
-                    .into(new GlideDrawableImageViewTarget(iv) {
+                    .fitCenter()
+                    .listener(new RequestListener<String, GlideDrawable>() {
                         @Override
-                        public void onResourceReady(GlideDrawable drawable, GlideAnimation anim) {
-                            super.onResourceReady(drawable, anim);
-                            iv.setVisibility(View.VISIBLE);
+                        public boolean onException(Exception e, String model, Target<GlideDrawable> target, boolean isFirstResource) {
+                            if (progressBar != null) {
+                                progressBar.setVisibility(View.GONE);
+                            }
+                            return false;
                         }
-                    });
+
+                        @Override
+                        public boolean onResourceReady(GlideDrawable resource, String model, Target<GlideDrawable> target, boolean isFromMemoryCache, boolean isFirstResource) {
+                            if (progressBar != null) {
+                                progressBar.setVisibility(View.GONE);
+                            }
+                            iv.setVisibility(View.VISIBLE);
+                            return false;
+                        }
+                    })
+                    .into(iv);
         }
 
         //dialog.getWindow().getAttributes().windowAnimations = R.style.MyAnimation_Window;
