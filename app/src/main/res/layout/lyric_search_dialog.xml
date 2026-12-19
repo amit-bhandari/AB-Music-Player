@@ -9,7 +9,7 @@
         android:layout_height="wrap_content"
         android:ems="10"
         android:inputType="textPersonName"
-        android:hint="Track Title" />
+        android:hint="@string/hint_track_title_lyric_search" />
 
     <EditText
         android:id="@+id/artist_edit"
@@ -17,7 +17,7 @@
         android:layout_height="wrap_content"
         android:ems="10"
         android:inputType="textPersonName"
-        android:hint="Artist (Optional)" />
+        android:hint="@string/hint_artist_lyric_search" />
 
     <ProgressBar
         android:id="@+id/progressBar"

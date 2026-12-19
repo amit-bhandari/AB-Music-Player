@@ -242,7 +242,10 @@
     <string name="equ_reset_toast">Эквалайзер успешно сброшен</string>
     <string name="title_save_preset">Сохранить настройки</string>
     <string name="title_search_lyrics">Посик текстов</string>
+    <string name="hint_track_title_lyric_search">Название трека</string>
+    <string name="hint_artist_lyric_search">Исполнитель</string>
     <string name="error_empty_title_lyric_search">Ввести название</string>
+    <string name="error_empty_artist_lyric_search">Ввести исполнителя</string>
     <string name="unknown_artist">неизвестн.</string>
     <string name="invite_text">Отправьте приглашение своему другу для установки плеера</string>
     <string name="invite_friends_title">Приглашенные друзья</string>

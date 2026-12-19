@@ -1240,7 +1240,7 @@ public class ActivityMain extends AppCompatActivity
         final Runnable[] launchRunnable = {null};
 
         final Runnable focusRunnable = () -> {
-            if (isFinishing() || isDestroyed()) {
+            if (isFinishing() || isDestroyed() || artist.hasFocus()) {
                 return;
             }
             long now = SystemClock.uptimeMillis();
@@ -1273,11 +1273,28 @@ public class ActivityMain extends AppCompatActivity
                         return;
                     }
                     String titleText = trackTitle.getText().toString().trim();
+                    String artistName = artist.getText().toString().trim();
+                    boolean hasError = false;
                     if (titleText.isEmpty()) {
                         trackTitle.setError(getString(R.string.error_empty_title_lyric_search));
+                        hasError = true;
+                    } else {
+                        trackTitle.setError(null);
+                    }
+                    if (artistName.isEmpty()) {
+                        artist.setError(getString(R.string.error_empty_artist_lyric_search));
+                        hasError = true;
+                    } else {
+                        artist.setError(null);
+                    }
+                    if (hasError) {
+                        if (titleText.isEmpty()) {
+                            trackTitle.requestFocus();
+                        } else {
+                            artist.requestFocus();
+                        }
                         return;
                     }
-                    String artistName = artist.getText().toString().trim();
                     submitted[0] = true;
                     d.getActionButton(DialogAction.POSITIVE).setEnabled(false);
                     progressBar.setVisibility(View.VISIBLE);

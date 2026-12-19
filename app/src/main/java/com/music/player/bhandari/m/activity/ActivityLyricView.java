@@ -264,7 +264,7 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
             }
             trackTitle = trackTitle != null ? trackTitle : "";
             artist = artist != null ? artist : "";
-            if (mLyrics == null && trackTitle.trim().isEmpty()) {
+            if (mLyrics == null && (trackTitle.trim().isEmpty() || artist.trim().isEmpty())) {
                 finish();
                 return;
             }
@@ -496,7 +496,7 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
         String normalizedTitle = intentTitle != null ? intentTitle : "";
         String normalizedArtist = intentArtist != null ? intentArtist : "";
 
-        if (parsedLyrics == null && normalizedTitle.trim().isEmpty()) {
+        if (parsedLyrics == null && (normalizedTitle.trim().isEmpty() || normalizedArtist.trim().isEmpty())) {
             return false;
         }
 
@@ -631,11 +631,28 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
                         return;
                     }
                     String titleText = trackTitleEditText.getText().toString().trim();
+                    String artistName = artistTextView.getText().toString().trim();
+                    boolean hasError = false;
                     if (titleText.isEmpty()) {
                         trackTitleEditText.setError(getString(R.string.error_empty_title_lyric_search));
+                        hasError = true;
+                    } else {
+                        trackTitleEditText.setError(null);
+                    }
+                    if (artistName.isEmpty()) {
+                        artistTextView.setError(getString(R.string.error_empty_artist_lyric_search));
+                        hasError = true;
+                    } else {
+                        artistTextView.setError(null);
+                    }
+                    if (hasError) {
+                        if (titleText.isEmpty()) {
+                            trackTitleEditText.requestFocus();
+                        } else {
+                            artistTextView.requestFocus();
+                        }
                         return;
                     }
-                    String artistName = artistTextView.getText().toString().trim();
                     submitted[0] = true;
                     d.getActionButton(DialogAction.POSITIVE).setEnabled(false);
                     cancelPendingCallbacks.run();
