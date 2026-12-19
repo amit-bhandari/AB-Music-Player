@@ -7,7 +7,6 @@ import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
-import android.graphics.drawable.Drawable;
 import android.os.AsyncTask;
 import android.os.Bundle;
 import android.os.Handler;
@@ -34,6 +33,7 @@ import androidx.appcompat.widget.Toolbar;
 import android.text.Html;
 import android.view.ActionMode;
 import android.view.GestureDetector;
+import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuInflater;
 import android.view.MenuItem;
@@ -42,10 +42,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.Animation;
 import android.view.animation.AnimationUtils;
-import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.ImageView;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -81,6 +79,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import butterknife.BindView;
@@ -129,10 +128,14 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
     private ArtistInfo artistInfo;
 
     private boolean isLyricsSaved = false;
+    private boolean isRecyclerViewInitialized = false;
+    private int searchGeneration = 0;
 
     LyricsViewAdapter adapter;
 
     private DownloadLyricThread lyricThread;
+    private ExecutorService dbExecutor;
+    private MaterialDialog searchDialog;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -190,12 +193,8 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
 
         final ViewGroup.MarginLayoutParams initialSaveLyricsLp =
                 (ViewGroup.MarginLayoutParams) saveLyrics.getLayoutParams();
-        final int saveLyricsStartMargin = initialSaveLyricsLp.getMarginStart();
+        final int saveLyricsEndMargin = initialSaveLyricsLp.getMarginEnd();
         final int saveLyricsBottomMargin = initialSaveLyricsLp.bottomMargin;
-
-        final ViewGroup.MarginLayoutParams initialWatchVideoLp =
-                (ViewGroup.MarginLayoutParams) watchVideo.getLayoutParams();
-        final int watchVideoBottomMargin = initialWatchVideoLp.bottomMargin;
 
         ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, windowInsets) -> {
             Insets bars = windowInsets.getInsets(
@@ -222,22 +221,18 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
 
             boolean isRtl = v.getResources().getConfiguration().getLayoutDirection()
                     == View.LAYOUT_DIRECTION_RTL;
-            int startInset = isRtl ? bars.right : bars.left;
+            int endInset = isRtl ? bars.left : bars.right;
             ViewGroup.MarginLayoutParams saveLyricsLp =
                     (ViewGroup.MarginLayoutParams) saveLyrics.getLayoutParams();
-            saveLyricsLp.setMarginStart(saveLyricsStartMargin + startInset);
+            saveLyricsLp.setMarginEnd(saveLyricsEndMargin + endInset);
             saveLyricsLp.bottomMargin = saveLyricsBottomMargin + bars.bottom;
             saveLyrics.setLayoutParams(saveLyricsLp);
-
-            ViewGroup.MarginLayoutParams watchVideoLp =
-                    (ViewGroup.MarginLayoutParams) watchVideo.getLayoutParams();
-            watchVideoLp.bottomMargin = watchVideoBottomMargin + bars.bottom;
-            watchVideo.setLayoutParams(watchVideoLp);
 
             return windowInsets;
         });
 
         handler = new Handler(Looper.getMainLooper());
+        dbExecutor = Executors.newSingleThreadExecutor();
 
         initializeListeners();
 
@@ -248,6 +243,35 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
                 overridePendingTransition(android.R.anim.slide_in_left, android.R.anim.slide_out_right);
             }
         });
+
+        if (savedInstanceState != null) {
+            mLyrics = savedInstanceState.getParcelable("lyrics");
+            artistInfo = savedInstanceState.getParcelable("artInfo");
+            trackTitle = savedInstanceState.getString("track_title");
+            artist = savedInstanceState.getString("artist");
+            if (trackTitle == null || artist == null) {
+                Bundle extras = getIntent() != null ? getIntent().getExtras() : null;
+                if (extras == null) {
+                    finish();
+                    return;
+                }
+                if (trackTitle == null) {
+                    trackTitle = extras.getString("track_title");
+                }
+                if (artist == null) {
+                    artist = extras.getString("artist");
+                }
+            }
+            trackTitle = trackTitle != null ? trackTitle : "";
+            artist = artist != null ? artist : "";
+            if (mLyrics == null && trackTitle.trim().isEmpty()) {
+                finish();
+                return;
+            }
+            updateLyrics(false);
+        } else if (!loadFromIntent(getIntent())) {
+            finish();
+        }
     }
 
     private void initializeListeners() {
@@ -261,17 +285,12 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
     public void onClick(View v) {
         switch (v.getId()) {
             case R.id.fab_save_lyrics:
-                Executors.newSingleThreadExecutor().execute(new Runnable() {
-                    @Override
-                    public void run() {
-                        saveOrDeleteLyrics();
-                    }
-                });
+                handleSaveOrDeleteLyricsClick();
                 break;
 
             case R.id.lyrics_line:
-                int idx = recyclerView.getChildLayoutPosition(v);
-                if (actionModeActive) {
+                int idx = recyclerView.getChildAdapterPosition(v);
+                if (actionModeActive && idx != RecyclerView.NO_POSITION) {
                     myToggleSelection(idx);
                     return;
                 }
@@ -284,31 +303,114 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
         }
     }
 
+    private void showSnackbarForGeneration(final String message, final int generation) {
+        handler.post(() -> {
+            if (isFinishing() || isDestroyed() || generation != searchGeneration || rootView == null) {
+                return;
+            }
+            Snackbar.make(rootView, message, Snackbar.LENGTH_SHORT).show();
+        });
+    }
 
-    private void saveOrDeleteLyrics() {
-        if (isLyricsSaved) {
-            if (OfflineStorageLyrics.clearLyricsFromDB(trackTitle)) {
-                updateSaveDeleteFabDrawable();
-                Snackbar.make(rootView, getString(R.string.lyrics_removed), Snackbar.LENGTH_SHORT).show();
+    private static boolean equalsIgnoreCaseSafe(@Nullable String first, @Nullable String second) {
+        String safeFirst = first != null ? first : "";
+        String safeSecond = second != null ? second : "";
+        return safeFirst.equalsIgnoreCase(safeSecond);
+    }
+
+    private static String nonEmptyOrFallback(@Nullable String primary, @Nullable String fallback) {
+        if (primary != null && !primary.trim().isEmpty()) {
+            return primary;
+        }
+        return fallback != null ? fallback : "";
+    }
+
+    private boolean matchesCurrentTrack(@Nullable Lyrics lyrics) {
+        return lyrics != null
+                && lyrics.getFlag() == Lyrics.POSITIVE_RESULT
+                && equalsIgnoreCaseSafe(lyrics.getOriginalArtist(), artist)
+                && equalsIgnoreCaseSafe(lyrics.getOriginalTrack(), trackTitle);
+    }
+
+    private void handleSaveOrDeleteLyricsClick() {
+        if (dbExecutor == null || dbExecutor.isShutdown()) {
+            return;
+        }
+        final Lyrics currentLyrics = mLyrics;
+        final String currentTrack = trackTitle != null ? trackTitle : "";
+        final String currentArtist = artist != null ? artist : "";
+        final long currentTrackId = currentLyrics != null ? currentLyrics.getTrackId() : -1;
+        final boolean currentlySaved = isLyricsSaved;
+        final int generation = searchGeneration;
+
+        dbExecutor.execute(() -> saveOrDeleteLyrics(
+                currentLyrics, currentTrack, currentArtist, currentTrackId, currentlySaved, generation));
+    }
+
+    private void saveOrDeleteLyrics(@Nullable final Lyrics currentLyrics,
+                                    @NonNull final String currentTrack,
+                                    @NonNull final String currentArtist,
+                                    final long currentTrackId,
+                                    final boolean currentlySaved,
+                                    final int generation) {
+        if (currentlySaved) {
+            if (OfflineStorageLyrics.clearLyricsFromDB(currentTrack, currentTrackId)) {
+                boolean presentInDb = OfflineStorageLyrics.isLyricsPresentInDB(currentTrack, currentTrackId);
+                applySavedStateOnUiThread(presentInDb, generation, getString(R.string.lyrics_removed), null, false);
             }
         } else {
-            if (mLyrics != null && mLyrics.getOriginalTrack().equals(trackTitle) && mLyrics.getOriginalArtist().equals(artist)) {
+            if (currentLyrics != null
+                    && currentLyrics.getFlag() == Lyrics.POSITIVE_RESULT
+                    && equalsIgnoreCaseSafe(currentLyrics.getOriginalTrack(), currentTrack)
+                    && equalsIgnoreCaseSafe(currentLyrics.getOriginalArtist(), currentArtist)) {
                 TrackItem item = new TrackItem();
-                item.setArtist(artist);
-                item.setTitle(trackTitle);
+                item.setArtist(currentArtist);
+                item.setTitle(currentTrack);
                 item.setId(-1);
-                if (OfflineStorageLyrics.putInstantLyricsInDB(mLyrics, item)) {
-                    updateSaveDeleteFabDrawable();
-                    Snackbar.make(rootView, getString(R.string.lyrics_saved), Snackbar.LENGTH_SHORT).show();
+                if (OfflineStorageLyrics.putInstantLyricsInDB(currentLyrics, item)) {
+                    boolean presentInDb = OfflineStorageLyrics.isLyricsPresentInDB(currentTrack, -1);
+                    applySavedStateOnUiThread(presentInDb, generation, getString(R.string.lyrics_saved), currentLyrics, true);
                 } else {
-                    Snackbar.make(rootView, getString(R.string.error_saving_instant_lyrics)
-                            , Snackbar.LENGTH_SHORT).show();
+                    showSnackbarForGeneration(getString(R.string.error_saving_instant_lyrics), generation);
                 }
             } else {
-                Snackbar.make(rootView, getString(R.string.error_saving_instant_lyrics)
-                        , Snackbar.LENGTH_SHORT).show();
+                showSnackbarForGeneration(getString(R.string.error_saving_instant_lyrics), generation);
             }
         }
+    }
+
+    private void applySavedStateOnUiThread(final boolean saved,
+                                           final int generation,
+                                           @Nullable final String snackbarMessage,
+                                           @Nullable final Lyrics savedLyrics,
+                                           final boolean updateTrackIdToInstant) {
+        handler.post(() -> {
+            if (isFinishing() || isDestroyed() || generation != searchGeneration) {
+                return;
+            }
+            if (updateTrackIdToInstant && savedLyrics != null) {
+                savedLyrics.setTrackId(-1);
+            }
+            isLyricsSaved = saved;
+            saveLyrics.setImageResource(saved ? R.drawable.ic_delete_black_24dp : R.drawable.ic_save_black_24dp);
+            if (snackbarMessage != null && rootView != null) {
+                Snackbar.make(rootView, snackbarMessage, Snackbar.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    private void refreshSaveDeleteFabDrawable() {
+        if (dbExecutor == null || dbExecutor.isShutdown()) {
+            return;
+        }
+        final String currentTrack = trackTitle != null ? trackTitle : "";
+        final long currentTrackId = mLyrics != null ? mLyrics.getTrackId() : -1;
+        final int generation = searchGeneration;
+
+        dbExecutor.execute(() -> {
+            final boolean present = OfflineStorageLyrics.isLyricsPresentInDB(currentTrack, currentTrackId);
+            applySavedStateOnUiThread(present, generation, null, null, false);
+        });
     }
 
     @Override
@@ -322,37 +424,83 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
     }
 
     @Override
-    protected void onSaveInstanceState(Bundle savedInstanceState) {
+    protected void onSaveInstanceState(@NonNull Bundle savedInstanceState) {
         super.onSaveInstanceState(savedInstanceState);
         savedInstanceState.putParcelable("lyrics", mLyrics);
         savedInstanceState.putParcelable("artInfo", artistInfo);
-    }
-
-    @Override
-    protected void onRestoreInstanceState(Bundle savedInstanceState) {
-        super.onRestoreInstanceState(savedInstanceState);
-        mLyrics = savedInstanceState.getParcelable("lyrics");
-        artistInfo = savedInstanceState.getParcelable("artInfo");
+        savedInstanceState.putString("track_title", trackTitle);
+        savedInstanceState.putString("artist", artist);
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        if (actionMode != null) {
+            actionMode.finish();
+            actionMode = null;
+        }
+        if (!loadFromIntent(intent)) {
+            finish();
+        }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-
         MyApp.isAppVisible = true;
+    }
 
-        if (getIntent().getExtras() == null) {
-            finish();
-            return;
+    @Override
+    protected void onDestroy() {
+        cancelPendingLyricFetch();
+        if (searchDialog != null && searchDialog.isShowing()) {
+            searchDialog.dismiss();
+        }
+        searchDialog = null;
+        if (dbExecutor != null) {
+            dbExecutor.shutdownNow();
+            dbExecutor = null;
+        }
+        if (handler != null) {
+            handler.removeCallbacksAndMessages(null);
+        }
+        super.onDestroy();
+    }
+
+    private void cancelPendingLyricFetch() {
+        if (lyricThread != null) {
+            lyricThread.setCallback(null);
+            lyricThread = null;
+        }
+    }
+
+    private void clearBackgroundImage() {
+        ImageView backgroundImage = findViewById(R.id.full_screen_iv);
+        if (backgroundImage != null) {
+            backgroundImage.clearAnimation();
+            backgroundImage.setImageDrawable(null);
+        }
+    }
+
+    private boolean loadFromIntent(@Nullable Intent intent) {
+        Bundle extras = intent != null ? intent.getExtras() : null;
+        if (extras == null) {
+            return false;
         }
 
-        if (getIntent().getExtras().getBoolean("from_notif")) {
+        Object lyricsExtra = extras.get("lyrics");
+        Lyrics parsedLyrics = (lyricsExtra instanceof Lyrics) ? (Lyrics) lyricsExtra : null;
+        String intentTitle = extras.getString("track_title");
+        String intentArtist = extras.getString("artist");
+        String normalizedTitle = intentTitle != null ? intentTitle : "";
+        String normalizedArtist = intentArtist != null ? intentArtist : "";
+
+        if (parsedLyrics == null && normalizedTitle.trim().isEmpty()) {
+            return false;
+        }
+
+        if (extras.getBoolean("from_notif", false)) {
             try {
                 Bundle bundle = new Bundle();
                 bundle.putString(FirebaseAnalytics.Param.CONTENT_TYPE, "notification_clicked");
@@ -361,10 +509,41 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
             }
         }
 
-        mLyrics = (Lyrics) getIntent().getExtras().get("lyrics");
+        cancelPendingLyricFetch();
+        searchGeneration++;
+        clearBackgroundImage();
 
-        trackTitle = getIntent().getExtras().getString("track_title");
-        artist = getIntent().getExtras().getString("artist");
+        mLyrics = parsedLyrics;
+        artistInfo = null;
+        isLyricsSaved = false;
+        saveLyrics.setImageResource(R.drawable.ic_save_black_24dp);
+        trackTitle = normalizedTitle;
+        artist = normalizedArtist;
+
+        updateLyrics(false);
+        return true;
+    }
+
+    private void searchNewSong(String newTrackTitle, String newArtist) {
+        if (actionMode != null) {
+            actionMode.finish();
+            actionMode = null;
+        }
+        cancelPendingLyricFetch();
+        searchGeneration++;
+        clearBackgroundImage();
+
+        mLyrics = null;
+        artistInfo = null;
+        isLyricsSaved = false;
+        saveLyrics.setImageResource(R.drawable.ic_save_black_24dp);
+        trackTitle = newTrackTitle != null ? newTrackTitle : "";
+        artist = newArtist != null ? newArtist : "";
+
+        Intent updatedIntent = new Intent(this, ActivityLyricView.class);
+        updatedIntent.putExtra("track_title", trackTitle);
+        updatedIntent.putExtra("artist", artist);
+        setIntent(updatedIntent);
 
         updateLyrics(false);
     }
@@ -403,70 +582,87 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
     }
 
     private void searchLyricDialog() {
-        MaterialDialog.Builder builder = new MyDialogBuilder(this)
-                .title(R.string.title_search_lyrics)
-                .customView(R.layout.lyric_search_dialog, true)
-                .positiveText(R.string.pos_search_lyric)
-                .negativeText(R.string.cancel)
-                .autoDismiss(false);
-
-        View layout = builder.build().getCustomView();
-        final EditText trackTitleEditText = layout.findViewById(R.id.track_title_edit);
-        final EditText artistTextView = layout.findViewById(R.id.artist_edit);
-
-        trackTitleEditText.setText(trackTitle);
-        artistTextView.setText(artist);
-
-        final ProgressBar progressBar = layout.findViewById(R.id.progressBar);
-
-        handler.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                trackTitleEditText.dispatchTouchEvent(MotionEvent.obtain(SystemClock.uptimeMillis(), SystemClock.uptimeMillis(), MotionEvent.ACTION_DOWN, 0, 0, 0));
-                trackTitleEditText.dispatchTouchEvent(MotionEvent.obtain(SystemClock.uptimeMillis(), SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, 0, 0, 0));
-            }
-        }, 200);
-
-        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-        if (imm != null) {
-            imm.showSoftInput(trackTitleEditText, InputMethodManager.SHOW_IMPLICIT);
+        if (searchDialog != null && searchDialog.isShowing()) {
+            searchDialog.dismiss();
         }
 
-        builder.onPositive(new MaterialDialog.SingleButtonCallback() {
-            @Override
-            public void onClick(@NonNull final MaterialDialog dialog, @NonNull DialogAction which) {
-                if (trackTitleEditText.getText().toString().equals("")) {
-                    trackTitleEditText.setError(getString(R.string.error_empty_title_lyric_search));
-                    return;
-                }
-                String artistName = artistTextView.getText().toString();
-                if (artistName.equals("")) {
-                    artistName = getString(R.string.unknown_artist);
-                }
-                progressBar.setVisibility(View.VISIBLE);
-                final String finalArtistName = artistName;
-                handler.postDelayed(new Runnable() {
-                    @Override
-                    public void run() {
-                        dialog.dismiss();
-                        finish();
-                        Intent intent = new Intent(ActivityLyricView.this, ActivityLyricView.class);
-                        intent.putExtra("track_title", trackTitleEditText.getText().toString());
-                        intent.putExtra("artist", finalArtistName);
-                        startActivity(intent);
+        View layout = LayoutInflater.from(this).inflate(R.layout.lyric_search_dialog, null);
+        final EditText trackTitleEditText = layout.findViewById(R.id.track_title_edit);
+        final EditText artistTextView = layout.findViewById(R.id.artist_edit);
+        final boolean[] submitted = {false};
+        final MaterialDialog[] dialogHolder = new MaterialDialog[1];
+
+        trackTitleEditText.setText(trackTitle);
+        if (artist != null && !artist.trim().isEmpty()
+                && !artist.trim().equalsIgnoreCase(getString(R.string.unknown_artist))) {
+            artistTextView.setText(artist);
+        } else {
+            artistTextView.setText("");
+        }
+
+        final Runnable focusRunnable = () -> {
+            if (isFinishing() || isDestroyed()
+                    || dialogHolder[0] == null || !dialogHolder[0].isShowing()
+                    || artistTextView.hasFocus()) {
+                return;
+            }
+            long now = SystemClock.uptimeMillis();
+            MotionEvent downEvent = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 0, 0, 0);
+            MotionEvent upEvent = MotionEvent.obtain(now, now, MotionEvent.ACTION_UP, 0, 0, 0);
+            try {
+                trackTitleEditText.dispatchTouchEvent(downEvent);
+                trackTitleEditText.dispatchTouchEvent(upEvent);
+            } finally {
+                downEvent.recycle();
+                upEvent.recycle();
+            }
+        };
+
+        Runnable cancelPendingCallbacks = () -> handler.removeCallbacks(focusRunnable);
+
+        MaterialDialog dialog = new MyDialogBuilder(this)
+                .title(R.string.title_search_lyrics)
+                .customView(layout, true)
+                .positiveText(R.string.pos_search_lyric)
+                .negativeText(R.string.cancel)
+                .autoDismiss(false)
+                .onPositive((d, which) -> {
+                    if (submitted[0]) {
+                        return;
                     }
-                }, 1000);
-            }
-        });
+                    String titleText = trackTitleEditText.getText().toString().trim();
+                    if (titleText.isEmpty()) {
+                        trackTitleEditText.setError(getString(R.string.error_empty_title_lyric_search));
+                        return;
+                    }
+                    String artistName = artistTextView.getText().toString().trim();
+                    submitted[0] = true;
+                    d.getActionButton(DialogAction.POSITIVE).setEnabled(false);
+                    cancelPendingCallbacks.run();
+                    if (d.isShowing()) {
+                        d.dismiss();
+                    }
+                    if (!isFinishing() && !isDestroyed()) {
+                        searchNewSong(titleText, artistName);
+                    }
+                })
+                .onNegative((d, which) -> {
+                    cancelPendingCallbacks.run();
+                    d.dismiss();
+                })
+                .cancelListener(d -> cancelPendingCallbacks.run())
+                .dismissListener(d -> {
+                    cancelPendingCallbacks.run();
+                    if (searchDialog == d) {
+                        searchDialog = null;
+                    }
+                })
+                .build();
 
-        builder.onNegative(new MaterialDialog.SingleButtonCallback() {
-            @Override
-            public void onClick(@NonNull MaterialDialog dialog, @NonNull DialogAction which) {
-                dialog.dismiss();
-            }
-        });
-
-        builder.build().show();
+        dialogHolder[0] = dialog;
+        searchDialog = dialog;
+        dialog.show();
+        handler.postDelayed(focusRunnable, 200);
     }
 
     public void wrongLyrics() {
@@ -502,11 +698,13 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
             return;
         }
 
+        String shareTrack = nonEmptyOrFallback(mLyrics.getTrack(), trackTitle);
+        String shareArtist = nonEmptyOrFallback(mLyrics.getArtist(), artist);
         String shareBody = getString(R.string.lyrics_share_text);
-        shareBody += "\n\nTrack : " + mLyrics.getTrack() + "\n" + "Artist : " + mLyrics.getArtist() + "\n\n";
-        if (mLyrics.isLRC()) {
+        shareBody += "\n\nTrack : " + shareTrack + "\n" + "Artist : " + shareArtist + "\n\n";
+        if (mLyrics.isLRC() && adapter != null) {
             shareBody += Html.fromHtml(adapter.getStaticLyrics()).toString();
-        } else {
+        } else if (mLyrics.getText() != null) {
             shareBody += Html.fromHtml(mLyrics.getText());
         }
 
@@ -522,10 +720,16 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
     }
 
     private void updateLyrics(boolean discardCache) {
+        if (trackTitle == null) {
+            trackTitle = "";
+        }
+        if (artist == null) {
+            artist = "";
+        }
 
         if (getSupportActionBar() != null) {
             getSupportActionBar().setTitle(trackTitle);
-            getSupportActionBar().setSubtitle(artist);
+            getSupportActionBar().setSubtitle(!artist.trim().isEmpty() ? artist : null);
         }
 
         TrackItem item = new TrackItem();
@@ -533,9 +737,7 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
         item.setTitle(trackTitle);
         item.setId(-1);
 
-        if (mLyrics != null
-                && mLyrics.getOriginalArtist().toLowerCase().equals(artist.toLowerCase())
-                && mLyrics.getOriginalTrack().toLowerCase().equals(trackTitle.toLowerCase())) {
+        if (!discardCache && matchesCurrentTrack(mLyrics)) {
             onLyricsDownloaded(mLyrics);
             return;
         }
@@ -552,17 +754,24 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
 
         //check in offline storage
         //for saved lyrics
-        mLyrics = OfflineStorageLyrics.getInstantLyricsFromDB(item);
-        if (mLyrics != null) {
+        Lyrics dbLyrics = OfflineStorageLyrics.getInstantLyricsFromDB(item);
+        if (matchesCurrentTrack(dbLyrics)) {
+            mLyrics = dbLyrics;
             onLyricsDownloaded(mLyrics);
             return;
         }
+        mLyrics = null;
 
         if (!discardCache) {
-            mLyrics = OfflineStorageLyrics.getLyricsFromCache(item);
-            if (mLyrics != null) {
-                onLyricsDownloaded(mLyrics);
-                return;
+            Lyrics cachedLyrics = OfflineStorageLyrics.getLyricsFromCache(item);
+            if (cachedLyrics != null) {
+                if (matchesCurrentTrack(cachedLyrics)) {
+                    mLyrics = cachedLyrics;
+                    onLyricsDownloaded(mLyrics);
+                    return;
+                } else if (cachedLyrics.getFlag() != Lyrics.POSITIVE_RESULT) {
+                    OfflineStorageLyrics.clearLyricsFromCache(cachedLyrics);
+                }
             }
         }
 
@@ -571,17 +780,41 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
         } else {
             lyricStatus.setText(getString(R.string.no_connection));
             lyricLoadAnimation.hide();
+            lyricLoadAnimation.setVisibility(View.GONE);
         }
     }
 
-    private void fetchArtistImage(String artist) {
-        artist = UtilityFun.filterArtistString(artist);
+    private void fetchArtistImage(String artistName) {
+        if (artistName == null || artistName.trim().isEmpty()) {
+            return;
+        }
+        String filteredArtist = UtilityFun.filterArtistString(artistName).trim();
+        if (filteredArtist.isEmpty()) {
+            return;
+        }
 
-        artistInfo = OfflineStorageArtistBio.getArtistInfoFromCache(artist);
-        if (artistInfo != null) {
-            onArtInfoDownloaded(artistInfo);
+        final int requestGeneration = searchGeneration;
+        if (artistInfo != null && artistInfo.getFlag() == ArtistInfo.POSITIVE
+                && artistInfo.getImageUrl() != null && !artistInfo.getImageUrl().isEmpty()
+                && (equalsIgnoreCaseSafe(artistInfo.getOriginalArtist(), filteredArtist)
+                || equalsIgnoreCaseSafe(artistInfo.getCorrectedArtist(), filteredArtist)
+                || equalsIgnoreCaseSafe(artistInfo.getOriginalArtist(), artistName.trim())
+                || equalsIgnoreCaseSafe(artistInfo.getCorrectedArtist(), artistName.trim()))) {
+            new ActivityLyricView.SetBlurryImagetask(requestGeneration).execute(artistInfo);
+            return;
+        }
+
+        ArtistInfo cachedArtistInfo = OfflineStorageArtistBio.getArtistInfoFromCache(filteredArtist);
+        if (cachedArtistInfo != null && cachedArtistInfo.getFlag() == ArtistInfo.POSITIVE
+                && cachedArtistInfo.getImageUrl() != null && !cachedArtistInfo.getImageUrl().isEmpty()) {
+            onArtInfoDownloaded(cachedArtistInfo);
         } else {
-            new DownloadArtInfoThread(this, artist, null).start();
+            new DownloadArtInfoThread(info -> {
+                if (requestGeneration != searchGeneration) {
+                    return;
+                }
+                onArtInfoDownloaded(info);
+            }, filteredArtist, null).start();
         }
     }
 
@@ -598,6 +831,7 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
             url = params[2];
 
         if (artist != null && title != null) {
+            cancelPendingLyricFetch();
             if (url == null)
                 lyricThread = new DownloadLyricThread(this, true, null, artist, title);
             else
@@ -608,27 +842,33 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
 
     @Override
     public void onLyricsDownloaded(Lyrics lyrics) {
-        if (!(lyrics.getOriginalArtist().toLowerCase().equals(artist.toLowerCase()) && lyrics.getOriginalTrack().toLowerCase().equals(trackTitle.toLowerCase()))) {
+        if (isFinishing() || isDestroyed() || lyrics == null) {
+            return;
+        }
+        if (!(equalsIgnoreCaseSafe(lyrics.getOriginalArtist(), artist)
+                && equalsIgnoreCaseSafe(lyrics.getOriginalTrack(), trackTitle))) {
             return;
         }
 
-        //put lyrics to cache
-        OfflineStorageLyrics.putLyricsToCache(lyrics);
-
         lyricLoadAnimation.hide();
+        lyricLoadAnimation.setVisibility(View.GONE);
         mLyrics = lyrics;
         if (lyrics.getFlag() == Lyrics.POSITIVE_RESULT) {
+            //put lyrics to cache
+            OfflineStorageLyrics.putLyricsToCache(lyrics);
+
             lyricStatus.setVisibility(View.GONE);
             recyclerView.setVisibility(View.VISIBLE);
-            lyricStatus.setVisibility(View.GONE);
 
+            String displayTrack = nonEmptyOrFallback(lyrics.getTrack(), trackTitle);
+            String displayArtist = nonEmptyOrFallback(lyrics.getArtist(), artist);
             if (getSupportActionBar() != null) {
-                getSupportActionBar().setTitle(lyrics.getTrack());
-                getSupportActionBar().setSubtitle(lyrics.getArtist());
+                getSupportActionBar().setTitle(displayTrack);
+                getSupportActionBar().setSubtitle(!displayArtist.trim().isEmpty() ? displayArtist : null);
             }
 
             //if(!lyrics.getArtist().equals(mLyrics.getArtist())){
-            fetchArtistImage(lyrics.getArtist());
+            fetchArtistImage(displayArtist);
             //}
 
             initializeLyricsView();
@@ -638,17 +878,17 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
             recyclerView.setVisibility(View.GONE);
         }
 
-        Executors.newSingleThreadExecutor().execute(new Runnable() {
-            @Override
-            public void run() {
-                updateSaveDeleteFabDrawable();
-            }
-        });
+        refreshSaveDeleteFabDrawable();
     }
 
     private void initializeLyricsView() {
         if (mLyrics == null) {
             return;
+        }
+
+        if (actionMode != null) {
+            actionMode.finish();
+            actionMode = null;
         }
 
         adapter = new LyricsViewAdapter(this, mLyrics);
@@ -660,47 +900,41 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
 
         // Attach layout manager to the RecyclerView:
         recyclerView.setLayoutManager((RecyclerView.LayoutManager) snappyLinearLayoutManager);
-
-        float offsetPx = getResources().getDimension(R.dimen.bottom_offset_secondary_lib);
-        BottomOffsetDecoration bottomOffsetDecoration = new BottomOffsetDecoration((int) offsetPx);
-        recyclerView.addItemDecoration(bottomOffsetDecoration);
-
         recyclerView.setHasFixedSize(true);
         recyclerView.setAdapter(adapter);
-        recyclerView.addOnItemTouchListener(this);
-        gestureDetector =
-                new GestureDetectorCompat(this, new ActivityLyricView.RecyclerViewDemoOnGestureListener());
-    }
 
-    private void updateSaveDeleteFabDrawable() {
-        final Drawable drawable;
-        if (OfflineStorageLyrics.isLyricsPresentInDB(trackTitle, (mLyrics == null) ? -1 : mLyrics.getTrackId())) {
-            isLyricsSaved = true;
-            drawable = getResources().getDrawable(R.drawable.ic_delete_black_24dp);
-        } else {
-            isLyricsSaved = false;
-            drawable = getResources().getDrawable(R.drawable.ic_save_black_24dp);
+        if (!isRecyclerViewInitialized) {
+            float offsetPx = getResources().getDimension(R.dimen.bottom_offset_secondary_lib);
+            BottomOffsetDecoration bottomOffsetDecoration = new BottomOffsetDecoration((int) offsetPx);
+            recyclerView.addItemDecoration(bottomOffsetDecoration);
+            recyclerView.addOnItemTouchListener(this);
+            gestureDetector =
+                    new GestureDetectorCompat(this, new ActivityLyricView.RecyclerViewDemoOnGestureListener());
+            isRecyclerViewInitialized = true;
         }
-
-        handler.post(new Runnable() {
-            @Override
-            public void run() {
-                saveLyrics.setImageDrawable(drawable);
-            }
-        });
     }
 
     private void setBlurryBackground(Bitmap b) {
+        if (isFinishing() || isDestroyed() || b == null) {
+            return;
+        }
+        ImageView backgroundImage = findViewById(R.id.full_screen_iv);
+        if (backgroundImage == null) {
+            return;
+        }
         Animation fadeIn = AnimationUtils.loadAnimation(this, R.anim.fade_in);
         fadeIn.setDuration(2000);
-        findViewById(R.id.full_screen_iv).startAnimation(fadeIn);
+        backgroundImage.startAnimation(fadeIn);
 
         Blurry.with(this).radius(1).color(Color.argb(100
-                , 50, 0, 0)).from(b).into(((ImageView) findViewById(R.id.full_screen_iv)));
+                , 50, 0, 0)).from(b).into(backgroundImage);
     }
 
     @Override
     public void onArtInfoDownloaded(ArtistInfo artistInfo) {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
         if (artistInfo == null || artistInfo.getFlag() != ArtistInfo.POSITIVE
                 || artistInfo.getImageUrl() == null || artistInfo.getImageUrl().isEmpty()) {
             this.artistInfo = null;
@@ -708,7 +942,7 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
         }
         this.artistInfo = artistInfo;
         OfflineStorageArtistBio.putArtistInfoToCache(artistInfo);
-        new ActivityLyricView.SetBlurryImagetask().execute(artistInfo);
+        new ActivityLyricView.SetBlurryImagetask(searchGeneration).execute(artistInfo);
     }
 
     private class RecyclerViewDemoOnGestureListener extends GestureDetector.SimpleOnGestureListener {
@@ -722,21 +956,31 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
             return super.onSingleTapConfirmed(e);
         }
 
+        @Override
         public void onLongPress(MotionEvent e) {
             View view = recyclerView.findChildViewUnder(e.getX(), e.getY());
-            if (actionModeActive) {
+            if (view == null || actionModeActive) {
+                return;
+            }
+            int idx = recyclerView.getChildAdapterPosition(view);
+            if (idx == RecyclerView.NO_POSITION) {
                 return;
             }
             // Start the CAB using the ActionMode.Callback defined above
             actionMode = startActionMode(ActivityLyricView.this);
+            if (actionMode == null) {
+                return;
+            }
             actionModeActive = true;
-            int idx = recyclerView.getChildPosition(view);
             myToggleSelection(idx);
             super.onLongPress(e);
         }
     }
 
     private void myToggleSelection(int idx) {
+        if (adapter == null || actionMode == null) {
+            return;
+        }
         adapter.toggleSelection(idx);
         //String title = adapter.getSelectedItemCount();
         //actionMode.setTitle(title);
@@ -754,7 +998,12 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
     @SuppressLint("StaticFieldLeak")
     private class SetBlurryImagetask extends AsyncTask<ArtistInfo, String, Bitmap> {
 
+        private final int generation;
         Bitmap b;
+
+        SetBlurryImagetask(int generation) {
+            this.generation = generation;
+        }
 
         @Override
         protected Bitmap doInBackground(ArtistInfo... params) {
@@ -793,6 +1042,9 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
         }
 
         protected void onPostExecute(Bitmap b) {
+            if (isFinishing() || isDestroyed() || generation != searchGeneration) {
+                return;
+            }
             if (b != null) {
                 setBlurryBackground(b);
             }
@@ -806,7 +1058,9 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
 
     @Override
     public boolean onInterceptTouchEvent(RecyclerView rv, MotionEvent e) {
-        gestureDetector.onTouchEvent(e);
+        if (gestureDetector != null) {
+            gestureDetector.onTouchEvent(e);
+        }
         return false;
     }
 
@@ -842,10 +1096,13 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
                 break;
 
             case R.id.menu_lyric_card:
+                if (mLyrics == null) {
+                    break;
+                }
                 Intent intent = new Intent(this, ActivityLyricCard.class);
                 intent.putExtra("lyric", getSelectedLyricString().toString())
-                        .putExtra("artist", mLyrics.getArtist())
-                        .putExtra("track", mLyrics.getTrack());
+                        .putExtra("artist", nonEmptyOrFallback(mLyrics.getArtist(), artist))
+                        .putExtra("track", nonEmptyOrFallback(mLyrics.getTrack(), trackTitle));
                 startActivity(intent);
                 break;
         }
@@ -854,6 +1111,9 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
 
     private StringBuilder getSelectedLyricString() {
         StringBuilder shareString = new StringBuilder();
+        if (adapter == null) {
+            return shareString;
+        }
         List<Integer> selectedItemPositions = adapter.getSelectedItems();
         int currPos;
         for (int i = 0; i <= selectedItemPositions.size() - 1; i++) {
@@ -868,8 +1128,10 @@ public class ActivityLyricView extends AppCompatActivity implements View.OnClick
 
     @Override
     public void onDestroyActionMode(ActionMode actionMode) {
-        actionMode.finish();
+        this.actionMode = null;
         actionModeActive = false;
-        adapter.clearSelections();
+        if (adapter != null) {
+            adapter.clearSelections();
+        }
     }
 }

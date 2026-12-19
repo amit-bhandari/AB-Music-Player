@@ -14,10 +14,13 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.ObjectInputStream;
-import java.io.ObjectOutput;
 import java.io.ObjectOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
@@ -43,6 +46,8 @@ import java.util.concurrent.Executors;
  * If it looks stupid but it works, it ain't stupid
  */
 public class OfflineStorageLyrics {
+
+    private static final ExecutorService CACHE_EXECUTOR = Executors.newSingleThreadExecutor();
 
     //look into db for lyrics, if not found, return null
     public static Lyrics getLyricsFromDB(TrackItem item) {
@@ -384,64 +389,123 @@ public class OfflineStorageLyrics {
 
     //temporary cache for instant lyrics and explore lyrics screens for avoiding repetitive lyric network calls
     //
+    private static File getLyricsCacheFile(String track, String artist) {
+        String safeTrack = track != null ? track : "";
+        String safeArtist = artist != null ? artist : "";
+        if (safeTrack.isEmpty() && safeArtist.isEmpty()) {
+            return null;
+        }
+        String normalizedKey = safeTrack.toLowerCase(Locale.US) + "\0" + safeArtist.toLowerCase(Locale.US);
+        String fileName = hashCacheKey(normalizedKey);
+        File cacheDir = new File(MyApp.getContext().getCacheDir(), "lyrics");
+        return new File(cacheDir, fileName);
+    }
+
+    private static String hashCacheKey(String key) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(key.getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder(hash.length * 2);
+            for (byte b : hash) {
+                hex.append(Character.forDigit((b >> 4) & 0xF, 16));
+                hex.append(Character.forDigit(b & 0xF, 16));
+            }
+            return hex.toString();
+        } catch (Exception e) {
+            return "k_" + Integer.toHexString(key.hashCode()) + "_" + key.length();
+        }
+    }
+
     public static void putLyricsToCache(final Lyrics lyrics) {
+        if (lyrics == null || lyrics.getFlag() != Lyrics.POSITIVE_RESULT) {
+            return;
+        }
 
         //don't care about exception.
         //
-        Executors.newSingleThreadExecutor().execute(new Runnable() {
+        CACHE_EXECUTOR.execute(new Runnable() {
             @Override
             public void run() {
+                File tempFile = null;
                 try {
-                    String CACHE_ART_LYRICS = MyApp.getContext().getCacheDir() + "/lyrics/";
-                    String actual_file_path = CACHE_ART_LYRICS + lyrics.getOriginalTrack() + lyrics.getOriginalArtist();
-
-                    if (new File(actual_file_path).exists()) {
+                    File lyricFile = getLyricsCacheFile(lyrics.getOriginalTrack(), lyrics.getOriginalArtist());
+                    if (lyricFile == null) {
                         return;
                     }
 
-                    File f = new File(CACHE_ART_LYRICS);
-                    if (!f.exists()) {
-                        f.mkdir();
+                    File cacheDir = lyricFile.getParentFile();
+                    if (cacheDir != null && !cacheDir.exists()) {
+                        cacheDir.mkdirs();
                     }
-                    ObjectOutput out;
-                    out = new ObjectOutputStream(new FileOutputStream(actual_file_path));
-                    out.writeObject(lyrics);
-                    out.close();
+                    tempFile = File.createTempFile("lyric_", ".tmp", cacheDir);
+                    try (ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream(tempFile))) {
+                        out.writeObject(lyrics);
+                    }
+                    if (!tempFile.renameTo(lyricFile)) {
+                        if (lyricFile.exists()) {
+                            lyricFile.delete();
+                        }
+                        if (!tempFile.renameTo(lyricFile)) {
+                            tempFile.delete();
+                            return;
+                        }
+                    }
+                    tempFile = null;
                     Log.v("Amit AB", "saved lyrics to cache");
                 } catch (Exception e) {
                     e.printStackTrace();
+                } finally {
+                    if (tempFile != null && tempFile.exists()) {
+                        tempFile.delete();
+                    }
                 }
             }
         });
 
     }
 
-    public static void clearLyricsFromCache(Lyrics lyrics) {
-        try {
-            String CACHE_ART_LYRICS = MyApp.getContext().getCacheDir() + "/lyrics/";
-            String actual_file_path = CACHE_ART_LYRICS + lyrics.getOriginalTrack() + lyrics.getOriginalArtist();
-
-            File lyricFile = new File(actual_file_path);
-            if (lyricFile.exists()) {
-                lyricFile.delete();
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
+    public static void clearLyricsFromCache(final Lyrics lyrics) {
+        if (lyrics == null) {
+            return;
         }
+        final String track = lyrics.getOriginalTrack();
+        final String artist = lyrics.getOriginalArtist();
+        CACHE_EXECUTOR.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    File lyricFile = getLyricsCacheFile(track, artist);
+                    if (lyricFile != null && lyricFile.exists() && lyricFile.isFile()) {
+                        lyricFile.delete();
+                    }
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+            }
+        });
     }
 
     public static Lyrics getLyricsFromCache(TrackItem item) {
-        String CACHE_ART_LYRICS = MyApp.getContext().getCacheDir() + "/lyrics/";
-        String actual_file_path = CACHE_ART_LYRICS + item.getTitle() + item.getArtist();
-        ObjectInputStream in;
+        if (item == null) {
+            return null;
+        }
+        File lyricFile = getLyricsCacheFile(item.getTitle(), item.getArtist());
+        if (lyricFile == null || !lyricFile.exists() || !lyricFile.isFile()) {
+            return null;
+        }
         Lyrics lyrics = null;
-        try {
-            FileInputStream fileIn = new FileInputStream(actual_file_path);
-            in = new ObjectInputStream(fileIn);
+        try (FileInputStream fileIn = new FileInputStream(lyricFile);
+             ObjectInputStream in = new ObjectInputStream(fileIn)) {
             lyrics = (Lyrics) in.readObject();
-            in.close();
         } catch (Exception e) {
             e.printStackTrace();
+            lyricFile.delete();
+            return null;
+        }
+
+        if (lyrics != null && lyrics.getFlag() != Lyrics.POSITIVE_RESULT) {
+            lyricFile.delete();
+            return null;
         }
 
         if (lyrics != null) {
