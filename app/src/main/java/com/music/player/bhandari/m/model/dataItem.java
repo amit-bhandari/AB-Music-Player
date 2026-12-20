@@ -93,6 +93,12 @@ public class dataItem {
         this.numberOfTracks = numberOfTracks;
     }
 
+    public static dataItem forGenre(long genre_id, String genre_name, int numberOfTracks, int numberOfArtists) {
+        dataItem item = new dataItem(genre_id, genre_name, numberOfTracks);
+        item.numberOfArtists = numberOfArtists;
+        return item;
+    }
+
     public long id;
 
     public String title = "";
@@ -107,6 +113,7 @@ public class dataItem {
 
     public int numberOfTracks;
     public int numberOfAlbums;
+    public int numberOfArtists;
     public String file_path;
 
 

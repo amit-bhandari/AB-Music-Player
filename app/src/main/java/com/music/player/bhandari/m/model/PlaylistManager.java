@@ -23,6 +23,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -66,7 +67,7 @@ public class PlaylistManager {
     private static DbHelperListOfPlaylist dbHelperListOfPlaylist;
 
     private static HashMap<String, Integer> trackCount;
-    private static HashMap<String, Long> listOfPlaylists = new HashMap<>();   //cache playlist list to avoid unnecessary db calls
+    private static LinkedHashMap<String, Long> listOfPlaylists = new LinkedHashMap<>();   //cache playlist list to avoid unnecessary db calls
     private final ExecutorService populateExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService queueSaveExecutor = Executors.newSingleThreadExecutor();
     private final AtomicLong queueSaveGeneration = new AtomicLong(0);
@@ -269,12 +270,11 @@ public class PlaylistManager {
         Log.d("PlaylistManager", "GetPlaylistList: " + listOfPlaylists.keySet());
 
         ArrayList<String> temp = new ArrayList<>();
-        for (String name : listOfPlaylists.keySet()) {
-            if (name.replace(" ", "_").equals(Constants.SYSTEM_PLAYLISTS.MOST_PLAYED)
-                    || name.replace(" ", "_").equals(Constants.SYSTEM_PLAYLISTS.RECENTLY_ADDED)
-                    || name.replace(" ", "_").equals(Constants.SYSTEM_PLAYLISTS.RECENTLY_PLAYED)
-                    || name.replace(" ", "_").equals(Constants.SYSTEM_PLAYLISTS.MY_FAV))
-                temp.add(name);
+        for (String systemKey : Constants.SYSTEM_PLAYLISTS.listOfSystemPlaylist) {
+            String displayName = systemKey.replace("_", " ");
+            if (listOfPlaylists.containsKey(displayName)) {
+                temp.add(displayName);
+            }
         }
 
         return temp;
@@ -793,6 +793,44 @@ public class PlaylistManager {
         } else {
             return 0;
         }
+    }
+
+    public static final class UserPlaylistPreview {
+        public final long totalDurationMs;
+        public final ArrayList<Long> collageAlbumIds;
+
+        public UserPlaylistPreview(long totalDurationMs, ArrayList<Long> collageAlbumIds) {
+            this.totalDurationMs = totalDurationMs;
+            this.collageAlbumIds = collageAlbumIds;
+        }
+    }
+
+    public UserPlaylistPreview getUserPlaylistPreview(String playlistName) {
+        ArrayList<Long> albumIds = new ArrayList<>();
+        LinkedHashSet<Long> uniqueAlbumIds = new LinkedHashSet<>();
+        long totalDurationMs = 0L;
+        try {
+            ArrayList<dataItem> tracks = GetPlaylist(playlistName);
+            if (tracks != null) {
+                for (dataItem item : tracks) {
+                    if (item == null) {
+                        continue;
+                    }
+                    if (item.duration != null && !item.duration.isEmpty()) {
+                        try {
+                            totalDurationMs += Long.parseLong(item.duration);
+                        } catch (NumberFormatException ignored) {
+                        }
+                    }
+                    if (item.album_id > 0 && uniqueAlbumIds.size() < 4) {
+                        uniqueAlbumIds.add(item.album_id);
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        albumIds.addAll(uniqueAlbumIds);
+        return new UserPlaylistPreview(totalDurationMs, albumIds);
     }
 
     //private methods

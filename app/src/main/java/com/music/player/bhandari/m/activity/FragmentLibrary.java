@@ -10,10 +10,12 @@ import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -21,6 +23,7 @@ import android.view.ViewGroup;
 import com.music.player.bhandari.m.R;
 import com.music.player.bhandari.m.UIElementHelper.BottomOffsetDecoration;
 import com.music.player.bhandari.m.UIElementHelper.FastScroller;
+import com.music.player.bhandari.m.UIElementHelper.GridSpacingItemDecoration;
 import com.music.player.bhandari.m.adapter.MainLibraryAdapter;
 import com.music.player.bhandari.m.model.Constants;
 import com.music.player.bhandari.m.model.MusicLibrary;
@@ -215,10 +218,22 @@ public class FragmentLibrary extends Fragment implements
         initializeAdapter(status);
 
         float offsetPx = getResources().getDimension(R.dimen.bottom_offset_dp);
-        BottomOffsetDecoration bottomOffsetDecoration = new BottomOffsetDecoration((int) offsetPx);
-        mRecyclerView.addItemDecoration(bottomOffsetDecoration);
-
-        mRecyclerView.setLayoutManager(new WrapContentLinearLayoutManager(getActivity()));
+        boolean isTwoColGrid = status == Constants.FRAGMENT_STATUS.ARTIST_FRAGMENT
+                || status == Constants.FRAGMENT_STATUS.GENRE_FRAGMENT;
+        if (isTwoColGrid) {
+            int spacingPx = Math.round(TypedValue.applyDimension(
+                    TypedValue.COMPLEX_UNIT_DIP, 10f, getResources().getDisplayMetrics()));
+            int gridBottomPaddingPx = Math.round(TypedValue.applyDimension(
+                    TypedValue.COMPLEX_UNIT_DIP, 84f, getResources().getDisplayMetrics()));
+            mRecyclerView.addItemDecoration(new GridSpacingItemDecoration(2, spacingPx, true));
+            mRecyclerView.setClipToPadding(false);
+            mRecyclerView.setPadding(0, 0, 0, gridBottomPaddingPx);
+            mRecyclerView.setLayoutManager(new WrapContentGridLayoutManager(getActivity(), 2));
+        } else {
+            BottomOffsetDecoration bottomOffsetDecoration = new BottomOffsetDecoration((int) offsetPx);
+            mRecyclerView.addItemDecoration(bottomOffsetDecoration);
+            mRecyclerView.setLayoutManager(new WrapContentLinearLayoutManager(getActivity()));
+        }
         mRecyclerView.setHasFixedSize(true);
         mRecyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
@@ -307,6 +322,20 @@ public class FragmentLibrary extends Fragment implements
             try {
                 super.onLayoutChildren(recycler, state);
             } catch (IndexOutOfBoundsException e) {
+            }
+        }
+    }
+
+    class WrapContentGridLayoutManager extends GridLayoutManager {
+        WrapContentGridLayoutManager(Context context, int spanCount) {
+            super(context, spanCount);
+        }
+
+        @Override
+        public void onLayoutChildren(RecyclerView.Recycler recycler, RecyclerView.State state) {
+            try {
+                super.onLayoutChildren(recycler, state);
+            } catch (IndexOutOfBoundsException ignored) {
             }
         }
     }

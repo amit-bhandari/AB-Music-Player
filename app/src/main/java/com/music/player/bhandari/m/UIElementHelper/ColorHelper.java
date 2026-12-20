@@ -397,6 +397,19 @@ public class ColorHelper {
                 colors);
     }
 
+    public static int getArtistAvatarRingColor() {
+        int baseColor = getWidgetColor();
+        float[] hsv = new float[3];
+        Color.colorToHSV(baseColor, hsv);
+        if (hsv[1] > 0.05f) {
+            hsv[1] = Math.max(hsv[1], 0.55f);
+            hsv[2] = Math.max(hsv[2], 0.85f);
+            int bright = Color.HSVToColor(hsv);
+            return Color.argb(180, Color.red(bright), Color.green(bright), Color.blue(bright));
+        }
+        return Color.argb(110, 255, 255, 255);
+    }
+
     private static int getDarkColor(int color, float factor) {
         float[] hsv = new float[3];
         Color.colorToHSV(color, hsv);

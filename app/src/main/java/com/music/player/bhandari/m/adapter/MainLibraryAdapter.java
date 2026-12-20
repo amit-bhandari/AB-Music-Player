@@ -3,7 +3,11 @@ package com.music.player.bhandari.m.adapter;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
@@ -20,6 +24,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import android.util.Log;
 import android.util.SparseBooleanArray;
+import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.MenuInflater;
 import android.view.MenuItem;
@@ -205,18 +210,75 @@ public class MainLibraryAdapter extends RecyclerView.Adapter<MainLibraryAdapter.
         notifyDataSetChanged();
     }
 
+    private static final int VIEW_TYPE_ARTIST_GRID = -101;
+    private static final int VIEW_TYPE_GENRE_TILE = -102;
+
+    private static final int[][] GENRE_TILE_GRADIENTS = new int[][]{
+            {0xFFB52275, 0xFF4A1D70}, // Magenta -> Deep Purple
+            {0xFF0A8D96, 0xFF1E3E8C}, // Teal -> Ocean Blue
+            {0xFF5D26B5, 0xFF2D2A91}, // Electric Violet -> Indigo
+            {0xFFA12286, 0xFF4C1D75}, // Berry Rose -> Royal Plum
+            {0xFF1A6BC7, 0xFF2B2891}, // Cobalt -> Deep Sapphire
+            {0xFF4D29BC, 0xFF2E1E7A}, // Indigo -> Midnight Violet
+            {0xFF0A8C78, 0xFF1A2F72}, // Emerald Teal -> Deep Navy
+            {0xFF8E248C, 0xFF3C2282}  // Orchid -> Deep Violet
+    };
+
+    private Drawable createGenreTileBackground(int index) {
+        int[] colors = GENRE_TILE_GRADIENTS[Math.abs(index) % GENRE_TILE_GRADIENTS.length];
+        float radiusPx = TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, 16f, context.getResources().getDisplayMetrics());
+        int strokePx = Math.max(1, Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, 1f, context.getResources().getDisplayMetrics())));
+
+        GradientDrawable gradient = new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);
+        gradient.setCornerRadius(radiusPx);
+        gradient.setStroke(strokePx, 0x26FFFFFF);
+
+        GradientDrawable mask = new GradientDrawable();
+        mask.setShape(GradientDrawable.RECTANGLE);
+        mask.setColor(Color.WHITE);
+        mask.setCornerRadius(radiusPx);
+
+        return new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), gradient, mask);
+    }
+
     @NonNull
     @Override
     public MyViewHolder onCreateViewHolder(@NonNull final ViewGroup parent, int viewType) {
-        final View parentView = inflater.inflate(R.layout.fragment_library_item, parent, false);
         viewParent = parent;
+        int status = fl != null ? fl.getStatus() : Constants.FRAGMENT_STATUS.TITLE_FRAGMENT;
+        if (status == Constants.FRAGMENT_STATUS.ARTIST_FRAGMENT) {
+            final View parentView = inflater.inflate(R.layout.item_artist_grid, parent, false);
+            int color = ColorHelper.getPrimaryTextColor();
+            int subColor = ColorHelper.getSecondaryTextColor();
+            ((TextView) parentView.findViewById(R.id.header)).setTextColor(color);
+            ((TextView) parentView.findViewById(R.id.secondaryHeader)).setTextColor(subColor);
+            ((ImageView) parentView.findViewById(R.id.menuPopup)).setColorFilter(color);
+
+            View ringView = parentView.findViewById(R.id.album_art_wrapper);
+            if (ringView != null && ringView.getBackground() instanceof GradientDrawable) {
+                GradientDrawable ring = (GradientDrawable) ringView.getBackground().mutate();
+                int strokePx = Math.max(2, Math.round(TypedValue.applyDimension(
+                        TypedValue.COMPLEX_UNIT_DIP, 2f, context.getResources().getDisplayMetrics())));
+                ring.setStroke(strokePx, ColorHelper.getArtistAvatarRingColor());
+            }
+            return new MainLibraryAdapter.MyViewHolder(parentView);
+        }
+
+        if (status == Constants.FRAGMENT_STATUS.GENRE_FRAGMENT) {
+            final View parentView = inflater.inflate(R.layout.item_genre_tile, parent, false);
+            ((ImageView) parentView.findViewById(R.id.menuPopup)).setColorFilter(Color.WHITE);
+            return new MainLibraryAdapter.MyViewHolder(parentView);
+        }
+
+        final View parentView = inflater.inflate(R.layout.fragment_library_item, parent, false);
         int color = ColorHelper.getPrimaryTextColor();
         int subColor = ColorHelper.getSecondaryTextColor();
         ((TextView) (parentView.findViewById(R.id.header))).setTextColor(color);
         ((TextView) (parentView.findViewById(R.id.secondaryHeader))).setTextColor(subColor);
         ((TextView) (parentView.findViewById(R.id.count))).setTextColor(subColor);
         ((ImageView) (parentView.findViewById(R.id.menuPopup))).setColorFilter(color);
-
 
         return new MainLibraryAdapter.MyViewHolder(parentView);
     }
@@ -297,13 +359,13 @@ public class MainLibraryAdapter extends RecyclerView.Adapter<MainLibraryAdapter.
                 holder.title.setText(artistName);
                 int tracksCount = currentItem.numberOfTracks;
                 int albumCount = currentItem.numberOfAlbums;
-                StringBuilder stringBuilder = new StringBuilder()
-                        .append(tracksCount).append(context.getString(R.string.tracks))
-                        .append(" | ").append(albumCount)
-                        .append(context.getString(R.string.albums));
-                holder.secondary.setText(stringBuilder);
-                holder.title.setPadding(20, 0, 0, 0);
-                holder.secondary.setPadding(20, 0, 0, 0);
+                String tracksLabel = tracksCount == 1
+                        ? context.getString(R.string.count_track_single, tracksCount)
+                        : context.getString(R.string.count_tracks_plural, tracksCount);
+                String albumsLabel = albumCount == 1
+                        ? context.getString(R.string.count_album_single, albumCount)
+                        : context.getString(R.string.count_albums_plural, albumCount);
+                holder.secondary.setText(context.getString(R.string.artist_track_album_subtitle, tracksLabel, albumsLabel));
                 if (!MyApp.getPref().getBoolean(context.getString(R.string.pref_data_saver), false)) {
                     Log.d("MainLibraryAdapter", "onBindViewHolder: " + artistName + ":" + url);
                     if (url != null && !url.isEmpty()) {
@@ -314,7 +376,7 @@ public class MainLibraryAdapter extends RecyclerView.Adapter<MainLibraryAdapter.
                                 .placeholder(R.drawable.person_blue)
                                 .crossFade()
                                 .diskCacheStrategy(DiskCacheStrategy.ALL)
-                                .override(100, 100)
+                                .override(256, 256)
                                 .into(holder.image);
                     } else {
                         Glide.clear(holder.image);
@@ -328,9 +390,24 @@ public class MainLibraryAdapter extends RecyclerView.Adapter<MainLibraryAdapter.
                 break;
 
             case Constants.FRAGMENT_STATUS.GENRE_FRAGMENT:
-                holder.wrapper.setVisibility(View.GONE);
-                holder.title.setText(currentItem.title);
-                holder.title.setPadding(20, 0, 0, 0);
+                holder.itemView.setBackground(createGenreTileBackground(position));
+                String genreTitle = currentItem.title != null ? currentItem.title.trim() : "";
+                holder.title.setText(genreTitle);
+                int genreTracks = currentItem.numberOfTracks;
+                int genreArtists = currentItem.numberOfArtists;
+                holder.secondary.setText(genreTracks == 1
+                        ? context.getString(R.string.count_track_single, genreTracks)
+                        : context.getString(R.string.count_tracks_plural, genreTracks));
+                if (holder.genreArtistCount != null) {
+                    holder.genreArtistCount.setText(genreArtists == 1
+                            ? context.getString(R.string.count_artist_single, genreArtists)
+                            : context.getString(R.string.count_artists_plural, genreArtists));
+                }
+                if (holder.genreWatermark != null) {
+                    holder.genreWatermark.setText(genreTitle.isEmpty()
+                            ? ""
+                            : genreTitle.substring(0, 1).toUpperCase());
+                }
                 break;
         }
 
@@ -572,6 +649,14 @@ public class MainLibraryAdapter extends RecyclerView.Adapter<MainLibraryAdapter.
 
     @Override
     public int getItemViewType(int position) {
+        if (fl != null) {
+            if (fl.getStatus() == Constants.FRAGMENT_STATUS.ARTIST_FRAGMENT) {
+                return VIEW_TYPE_ARTIST_GRID;
+            }
+            if (fl.getStatus() == Constants.FRAGMENT_STATUS.GENRE_FRAGMENT) {
+                return VIEW_TYPE_GENRE_TILE;
+            }
+        }
         return position;
     }
 
@@ -1154,7 +1239,8 @@ public class MainLibraryAdapter extends RecyclerView.Adapter<MainLibraryAdapter.
     @NonNull
     @Override
     public String getSectionName(int position) {
-        return filteredDataItems.get(position).title.substring(0, 1).toUpperCase();
+        String title = filteredDataItems.get(position).title;
+        return (title == null || title.isEmpty()) ? "" : title.substring(0, 1).toUpperCase();
     }
 
     //action mode related methods
@@ -1189,11 +1275,12 @@ public class MainLibraryAdapter extends RecyclerView.Adapter<MainLibraryAdapter.
 
     @Override
     public String getTextToShowInBubble(int pos) {
-        return filteredDataItems.get(pos).title.substring(0, 1).toUpperCase();
+        String title = filteredDataItems.get(pos).title;
+        return (title == null || title.isEmpty()) ? "" : title.substring(0, 1).toUpperCase();
     }
 
     class MyViewHolder extends RecyclerView.ViewHolder implements View.OnClickListener {
-        TextView title, secondary, count;
+        TextView title, secondary, count, genreArtistCount, genreWatermark;
         ImageView image;
         View wrapper;
 
@@ -1204,11 +1291,16 @@ public class MainLibraryAdapter extends RecyclerView.Adapter<MainLibraryAdapter.
             secondary = itemView.findViewById(R.id.secondaryHeader);
 
             count = itemView.findViewById(R.id.count);
+            genreArtistCount = itemView.findViewById(R.id.genreArtistCount);
+            genreWatermark = itemView.findViewById(R.id.genreWatermark);
             image = itemView.findViewById(R.id.imageVIewForStubAlbumArt);
 
             wrapper = itemView.findViewById(R.id.album_art_wrapper);
             itemView.setOnClickListener(this);
-            itemView.findViewById(R.id.menuPopup).setOnClickListener(this);
+            View menu = itemView.findViewById(R.id.menuPopup);
+            if (menu != null) {
+                menu.setOnClickListener(this);
+            }
         }
 
         @Override
