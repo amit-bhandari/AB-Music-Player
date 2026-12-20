@@ -32,10 +32,26 @@
 
     <!-- playlist related -->
     <string name="track_count">%1$s tracks</string>
+    <string name="track_count_single">%1$s track</string>
     <string name="empty_playlist">empty playlist</string>
     <string name="share_playlist">Share tracks</string>
     <string name="user_playlists">User playlists</string>
     <string name="system_playlists">System playlists</string>
+    <string name="smart_playlists">SMART PLAYLISTS</string>
+    <string name="your_playlists">YOUR PLAYLISTS</string>
+    <string name="playlist_lists_count">%1$d LISTS</string>
+    <string name="playlist_list_single">%1$d LIST</string>
+    <string name="artist_track_album_subtitle">%1$s · %2$s</string>
+    <string name="count_track_single">%1$d track</string>
+    <string name="count_tracks_plural">%1$d tracks</string>
+    <string name="count_album_single">%1$d album</string>
+    <string name="count_albums_plural">%1$d albums</string>
+    <string name="count_artist_single">%1$d artist</string>
+    <string name="count_artists_plural">%1$d artists</string>
+    <string name="duration_less_than_min">&lt; 1 min</string>
+    <string name="duration_minutes">%1$d min</string>
+    <string name="duration_hours">%1$d hr</string>
+    <string name="duration_hours_minutes">%1$d hr %2$d min</string>
 
     <!-- drawer menu -->
     <string name="nav_rewards">Rewards</string>
