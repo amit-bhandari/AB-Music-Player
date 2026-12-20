@@ -2,7 +2,6 @@ package com.music.player.bhandari.m.UIElementHelper;
 
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
-import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.content.Context;
 
@@ -132,7 +131,6 @@ public class FastScroller extends LinearLayout {
     }
 
     private void showBubble() {
-        AnimatorSet animatorSet = new AnimatorSet();
         bubble.setVisibility(VISIBLE);
         if (currentAnimator != null)
             currentAnimator.cancel();

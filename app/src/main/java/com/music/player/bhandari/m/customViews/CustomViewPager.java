@@ -25,8 +25,6 @@ import android.view.MotionEvent;
 
 public class CustomViewPager extends ViewPager {
 
-    private boolean isPagingEnabled = true;
-
     public CustomViewPager(Context context) {
         super(context);
     }
@@ -37,15 +35,11 @@ public class CustomViewPager extends ViewPager {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        return this.isPagingEnabled && super.onTouchEvent(event);
+        return super.onTouchEvent(event);
     }
 
     @Override
     public boolean onInterceptTouchEvent(MotionEvent event) {
-        return this.isPagingEnabled && super.onInterceptTouchEvent(event);
-    }
-
-    public void setPagingEnabled(boolean b) {
-        this.isPagingEnabled = b;
+        return super.onInterceptTouchEvent(event);
     }
 }

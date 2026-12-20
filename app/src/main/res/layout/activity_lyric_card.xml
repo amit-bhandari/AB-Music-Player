@@ -33,13 +33,6 @@
             android:layout_gravity="center"
             android:layout_weight="8">
 
-            <!--<com.music.player.bhandari.m.customViews.FixedAspectRatioFrameLayout
-                android:id="@+id/dragView"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:layout_gravity="center"
-                >-->
-
                 <ProgressBar
                     android:id="@+id/progressBar"
                     android:layout_gravity="center"
@@ -105,9 +98,6 @@
                     android:layout_gravity="bottom|end"
                     tools:ignore="ContentDescription"
                     android:layout_marginRight="5dp" />
-
-<!--
-            </com.music.player.bhandari.m.customViews.FixedAspectRatioFrameLayout>-->
 
         </FrameLayout>
 

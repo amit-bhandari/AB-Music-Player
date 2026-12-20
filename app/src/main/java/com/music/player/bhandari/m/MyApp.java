@@ -2,7 +2,6 @@ package com.music.player.bhandari.m;
 
 import android.app.Application;
 import android.content.Context;
-import android.content.Intent;
 import android.content.SharedPreferences;
 import android.preference.PreferenceManager;
 
@@ -13,7 +12,6 @@ import com.music.player.bhandari.m.service.PlayerService;
 import io.github.inflationx.calligraphy3.CalligraphyConfig;
 import io.github.inflationx.calligraphy3.CalligraphyInterceptor;
 import io.github.inflationx.viewpump.ViewPump;
-import io.github.inflationx.viewpump.ViewPumpContextWrapper;
 
 /**
  * Copyright 2017 Amit Bhandari AB
@@ -43,9 +41,6 @@ public class MyApp extends Application {
     //this is for button actions on bluetooth headset
     public static boolean isAppVisible;
 
-    //user signed in or not status flag
-    public static boolean hasUserSignedIn = false;
-
     //current selected theme id
     private static int selectedThemeId = 0;
 
@@ -59,19 +54,13 @@ public class MyApp extends Application {
         selectedThemeId = pref.getInt(getString(R.string.pref_theme_id), Constants.DEFAULT_THEME_ID);
 
         String path = TypeFaceHelper.getTypeFacePath();
-        if (path != null) {
-            ViewPump.init(ViewPump.builder()
-                    .addInterceptor(new CalligraphyInterceptor(
-                            new CalligraphyConfig.Builder()
-                                    .setDefaultFontPath(path)
-                                    .setFontAttrId(R.attr.fontPath)
-                                    .build()))
-                    .build());
-        }
-    }
-
-    public static MyApp getInstance() {
-        return instance;
+        ViewPump.init(ViewPump.builder()
+                .addInterceptor(new CalligraphyInterceptor(
+                        new CalligraphyConfig.Builder()
+                                .setDefaultFontPath(path)
+                                .setFontAttrId(R.attr.fontPath)
+                                .build()))
+                .build());
     }
 
     public static Context getContext() {
