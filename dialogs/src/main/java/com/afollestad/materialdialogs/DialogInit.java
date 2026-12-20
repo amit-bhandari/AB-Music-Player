@@ -53,24 +53,13 @@ class DialogInit {
     if (builder.customView != null) {
       return R.layout.md_dialog_custom;
     } else if (builder.items != null || builder.adapter != null) {
-      if (builder.checkBoxPrompt != null) {
-        return R.layout.md_dialog_list_check;
-      }
       return R.layout.md_dialog_list;
     } else if (builder.progress > -2) {
       return R.layout.md_dialog_progress;
     } else if (builder.indeterminateProgress) {
-      if (builder.indeterminateIsHorizontalProgress) {
-        return R.layout.md_dialog_progress_indeterminate_horizontal;
-      }
       return R.layout.md_dialog_progress_indeterminate;
     } else if (builder.inputCallback != null) {
-      if (builder.checkBoxPrompt != null) {
-        return R.layout.md_dialog_input_check;
-      }
       return R.layout.md_dialog_input;
-    } else if (builder.checkBoxPrompt != null) {
-      return R.layout.md_dialog_basic_check;
     } else {
       return R.layout.md_dialog_basic;
     }
@@ -144,7 +133,6 @@ class DialogInit {
     dialog.titleFrame = dialog.view.findViewById(R.id.md_titleFrame);
     dialog.content = dialog.view.findViewById(R.id.md_content);
     dialog.recyclerView = dialog.view.findViewById(R.id.md_contentRecyclerView);
-    dialog.checkBoxPrompt = dialog.view.findViewById(R.id.md_promptCheckbox);
 
     // Button views initially used by checkIfStackingNeeded()
     dialog.positiveButton = dialog.view.findViewById(R.id.md_buttonDefaultPositive);
@@ -255,16 +243,6 @@ class DialogInit {
       } else {
         dialog.content.setVisibility(View.GONE);
       }
-    }
-
-    // Setup prompt checkbox
-    if (dialog.checkBoxPrompt != null) {
-      dialog.checkBoxPrompt.setText(builder.checkBoxPrompt);
-      dialog.checkBoxPrompt.setChecked(builder.checkBoxPromptInitiallyChecked);
-      dialog.checkBoxPrompt.setOnCheckedChangeListener(builder.checkBoxPromptListener);
-      dialog.setTypeface(dialog.checkBoxPrompt, builder.regularFont);
-      dialog.checkBoxPrompt.setTextColor(builder.contentColor);
-      MDTintHelper.setTint(dialog.checkBoxPrompt, builder.widgetColor);
     }
 
     // Setup action buttons
