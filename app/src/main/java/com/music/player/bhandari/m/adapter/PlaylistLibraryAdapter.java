@@ -3,9 +3,7 @@ package com.music.player.bhandari.m.adapter;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.net.Uri;
-import android.preference.PreferenceManager;
 
 import androidx.annotation.NonNull;
 
@@ -70,15 +68,11 @@ public class PlaylistLibraryAdapter extends RecyclerView.Adapter<PlaylistLibrary
     public PlaylistLibraryAdapter(Context context) {
         //create first page for folder fragment
         this.context = context;
-        SharedPreferences pref = PreferenceManager.getDefaultSharedPreferences(context);
         inflater = LayoutInflater.from(context);
         headers = PlaylistManager.getInstance(MyApp.getContext()).getSystemPlaylistsList();
         headers.addAll(PlaylistManager.getInstance(MyApp.getContext()).getUserCreatedPlaylistList());
         playerService = MyApp.getService();
         setHasStableIds(true);
-    }
-
-    public void clear() {
     }
 
     public void refreshPlaylistList() {
@@ -210,10 +204,6 @@ public class PlaylistLibraryAdapter extends RecyclerView.Adapter<PlaylistLibrary
         // toastString is to identify which string to disokay as toast
         String toastString = (positionToAdd == Constants.ADD_TO_Q.AT_LAST ? context.getString(R.string.added_to_q)
                 : context.getString(R.string.playing_next));
-        //when adding to playing next, order of songs should be desc
-        //and asc for adding at last
-        //this is how the function in player service is writte, deal with it
-        int sortOrder = (positionToAdd == Constants.ADD_TO_Q.AT_LAST ? Constants.SORT_ORDER.ASC : Constants.SORT_ORDER.DESC);
 
         ArrayList<dataItem> temp = PlaylistManager.getInstance(context).GetPlaylist(headers.get(position));
         ArrayList<Long> trackList = new ArrayList<>();

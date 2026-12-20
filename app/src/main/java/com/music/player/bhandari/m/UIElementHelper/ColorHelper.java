@@ -1,12 +1,9 @@
 package com.music.player.bhandari.m.UIElementHelper;
 
-import android.annotation.TargetApi;
 import android.app.Activity;
 import android.graphics.Color;
-import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.os.Build;
 import android.view.Window;
 import android.view.WindowManager;
 
@@ -39,59 +36,8 @@ public class ColorHelper {
                 .getString(R.string.pref_theme_color), Constants.PRIMARY_COLOR.BLACK);
     }
 
-    private static int getDarkPrimaryColor() {
-        int color = getPrimaryColor();
-        //1int color = Color.parseColor("#E91E63");
-        float[] hsv = new float[3];
-        Color.colorToHSV(color, hsv);
-        hsv[2] *= 0.9f; // value component
-        return Color.HSVToColor(hsv);
-        //  return Color.parseColor("#F44336");
-    }
-
-    public static Drawable getBaseThemeDrawable() {
-        Drawable d = new ColorDrawable(MyApp.getContext().getResources().getColor(R.color.light_gray2));
-        int pref = MyApp.getPref().getInt(MyApp.getContext().getResources()
-                .getString(R.string.pref_theme), Constants.PRIMARY_COLOR.LIGHT);
-        switch (pref) {
-            case Constants.PRIMARY_COLOR.LIGHT:
-                break;
-            case Constants.PRIMARY_COLOR.DARK:
-                d = new ColorDrawable(MyApp.getContext().getResources().getColor(R.color.dark_gray2));
-                break;
-
-            case Constants.PRIMARY_COLOR.GLOSSY:
-                d = new GradientDrawable(
-                        GradientDrawable.Orientation.BR_TL,
-                        new int[]{getDarkPrimaryColor(), 0xFF131313});
-                break;
-        }
-        return d;
-    }
-
     public static int getColor(int id) {
         return MyApp.getContext().getResources().getColor(id);
-    }
-
-    public static int getBaseThemeTextColor() {
-        int color = MyApp.getContext().getResources().getColor(R.color.light_text);
-        int pref = MyApp.getPref().getInt(MyApp.getContext().getResources()
-                .getString(R.string.pref_theme), Constants.PRIMARY_COLOR.LIGHT);
-        switch (pref) {
-            case Constants.PRIMARY_COLOR.LIGHT:
-                break;
-
-            case Constants.PRIMARY_COLOR.DARK:
-                color = MyApp.getContext().getResources().getColor(R.color.dark_text);
-                break;
-
-            case Constants.PRIMARY_COLOR.GLOSSY:
-                color = MyApp.getContext().getResources().getColor(R.color.dark_text);
-                break;
-
-        }
-        return color;
-        // return Color.parseColor("#212121");
     }
 
     /**
@@ -99,15 +45,12 @@ public class ColorHelper {
      *
      * @param activity
      */
-    @TargetApi(Build.VERSION_CODES.LOLLIPOP)
     public static void setStatusBarGradiant(Activity activity) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            Window window = activity.getWindow();
-            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-            window.setStatusBarColor(activity.getResources().getColor(android.R.color.transparent));
-            window.setNavigationBarColor(activity.getResources().getColor(android.R.color.transparent));
-            //window.
-        }
+        Window window = activity.getWindow();
+        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        window.setStatusBarColor(activity.getResources().getColor(android.R.color.transparent));
+        window.setNavigationBarColor(activity.getResources().getColor(android.R.color.transparent));
+        //window.
 
         activity.getWindow().setBackgroundDrawable(ColorHelper.getGradientDrawable());
     }

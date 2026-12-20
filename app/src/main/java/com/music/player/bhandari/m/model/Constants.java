@@ -24,14 +24,12 @@ public class Constants {
 
     public interface ACTION {
         String MAIN_ACTION = "com.bhandari.musicplayer.action.main";
-        String FAV_ACTION = "com.bhandari.fav";
         String PREV_ACTION = "ccom.bhandari.musicplayer.action.prev";
         String PLAY_PAUSE_ACTION = "com.bhandari.musicplayer.action.play";
         String NEXT_ACTION = "com.bhandari.musicplayer.action.next";
         String DISMISS_EVENT = "com.bhandari.musicplayer.action.dismiss";
         String SWIPE_TO_DISMISS = "com.bhandari.musicplayer.action.swipe.to.dismiss";
         String COMPLETE_UI_UPDATE = "UPDATE_NOW_PLAYING";
-        String DELETE_RESULT = "delete";
         String OPEN_FROM_FILE_EXPLORER = "com.bhandari.musicplayer.action.explorer";
         String DISC_UPDATE = "com.disc.update";
         String REFRESH_LIB = "com.refresh.lib";
@@ -42,7 +40,6 @@ public class Constants {
         String FAV_WIDGET = "com.fav.widget";
         String UPDATE_LYRIC_AND_INFO = "com.update.lyric.info";
         String PLAY_PAUSE_UI_UPDATE = "PLAY_PAUSE_UI_UPDATE";
-        String CLICK_TO_CANCEL = "com.click.to.cancel";
         String SECONDARY_ADAPTER_DATA_READY = "com.secondary.data.ready";
     }
 
@@ -51,7 +48,6 @@ public class Constants {
         String STORED_SONG_ID = "title";
         String SHUFFLE = "shuffle";
         String REPEAT = "repeat";
-        String PREV_ACTION = "prev_action";
     }
 
     public interface PREFERENCE_VALUES {
@@ -63,13 +59,12 @@ public class Constants {
 
     public interface NOTIFICATION_ID {
         int FOREGROUND_SERVICE = 101;
-        int BATCH_DOWNLOADER = 99;
         int FCM = 98;
     }
 
     public interface FRAGMENT_STATUS {
         //to know which fragment is being instantiated
-        int TITLE_FRAGMENT = 0, ARTIST_FRAGMENT = 1, ALBUM_FRAGMENT = 2, GENRE_FRAGMENT = 3, PLAYLIST_FRAGMENT = 4, ALBUM_FRAGMENT_GRID = 5, SECONDARY_LIB_FRAG = 6;
+        int TITLE_FRAGMENT = 0, ARTIST_FRAGMENT = 1, ALBUM_FRAGMENT = 2, GENRE_FRAGMENT = 3, PLAYLIST_FRAGMENT = 4;
     }
 
     public interface ADD_TO_Q {
@@ -98,13 +93,10 @@ public class Constants {
     public interface CLICK_ON_NOTIF {
         int OPEN_LIBRARY_VIEW = 0;
         int OPEN_DISC_VIEW = 1;
-        int DO_NOTHING = 2;
     }
 
     public interface DISC_SIZE {
-        float SMALL = 4.5f;
         float MEDIUM = 4f;
-        float BIG = 3.5f;
     }
 
     public interface PRIMARY_COLOR {
@@ -133,12 +125,6 @@ public class Constants {
         int PLAY_PAUSE = 0;
         int NEXT = 1;
         int PREVIOUS = 2;
-    }
-
-    public interface DONATE {
-        int COFFEE = 0;
-        int BEER = 1;
-        int JD = 2;
     }
 
     public interface TABS {
@@ -181,8 +167,5 @@ public class Constants {
         int MUSIC_LOCK = 0;
         int SORTING = 1;
         int MINI_PLAYER = 2;
-        int FAV = 3;
-        int CURRENT_QUEUE = 4;
-        int SWIPE_RIGHT = 5;
     }
 }

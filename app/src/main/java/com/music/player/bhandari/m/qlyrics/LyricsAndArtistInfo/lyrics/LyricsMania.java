@@ -19,7 +19,6 @@
 
 package com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics;
 
-import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.annotations.Reflection;
 import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.Net;
 
 import org.jsoup.HttpStatusException;
@@ -37,14 +36,11 @@ import static com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics.Lyr
 import static com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics.Lyrics.POSITIVE_RESULT;
 
 
-@Reflection
 public class LyricsMania {
 
-    @Reflection
     public static final String domain = "www.lyricsmania.com";
     private static final String baseURL = "http://www.lyricsmania.com/%s_lyrics_%s.html";
 
-    @Reflection
     public static Lyrics fromMetaData(String artist, String song) {
         String htmlArtist = Normalizer.normalize(artist.replaceAll("[\\s-]", "_"), Normalizer.Form.NFD)
                 .replaceAll("[^\\p{ASCII}]", "").replaceAll("[^A-Za-z0-9_]", "");
@@ -61,7 +57,6 @@ public class LyricsMania {
         return fromURL(urlString, artist, song);
     }
 
-    @Reflection
     public static Lyrics fromURL(String url, String artist, String title) {
         String text;
         try {

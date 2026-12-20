@@ -31,7 +31,6 @@ class ActivityImagePick : AppCompatActivity() {
         cropImage = registerForActivityResult(CropImageContract()) { result ->
             if (result.isSuccessful) {
                 val croppedImageUri = result.uriContent
-                val croppedImageFilePath = result.getUriFilePath(this, false)
                 
                 var savePath = ""
                 

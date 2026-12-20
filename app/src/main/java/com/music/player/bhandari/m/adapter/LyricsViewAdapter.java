@@ -30,8 +30,6 @@ import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.TreeMap;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Copyright 2017 Amit Bhandari AB
@@ -60,7 +58,6 @@ public class LyricsViewAdapter extends RecyclerView.Adapter<LyricsViewAdapter.My
     private TreeMap<Long, String> dictionary = new TreeMap<>();
 
     private long mCurrentTime = 0L;
-    private long mNextTime = 0L;
     private long mPrevTime = 0L;
     private List<Long> mTimes = new ArrayList<>();
 
@@ -84,7 +81,6 @@ public class LyricsViewAdapter extends RecyclerView.Adapter<LyricsViewAdapter.My
         } catch (NullPointerException ignored) {
         }
 
-        mNextTime = 0L;
         mPrevTime = 0L;
         mTimes.clear();
         selectedItems = new SparseBooleanArray();
@@ -206,8 +202,6 @@ public class LyricsViewAdapter extends RecyclerView.Adapter<LyricsViewAdapter.My
             return;
         }
 
-        mNextTime = 0;
-
         List<String> texts = new ArrayList<>();
 
         BufferedReader reader = new BufferedReader(new StringReader(mLyrics.getText()));
@@ -257,8 +251,6 @@ public class LyricsViewAdapter extends RecyclerView.Adapter<LyricsViewAdapter.My
     }
 
     private String[] parseLine(String line) {
-        Matcher matcher = Pattern.compile("\\[.+\\].+").matcher(line);
-
         if (line.endsWith("]"))
             line += " ";
         line = line.replaceAll("\\[", "");
@@ -296,9 +288,6 @@ public class LyricsViewAdapter extends RecyclerView.Adapter<LyricsViewAdapter.My
         }
 
         mPrevTime = mCurrentTime;
-        mNextTime = dictionary.lastKey();
-        if (time < mNextTime)
-            mNextTime = dictionary.higherKey(time);
         mCurrentTime = dictionary.firstKey();
         if (time > mCurrentTime)
             mCurrentTime = dictionary.floorKey(time);

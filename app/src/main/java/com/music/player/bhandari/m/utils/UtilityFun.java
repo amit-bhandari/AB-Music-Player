@@ -1,6 +1,5 @@
 package com.music.player.bhandari.m.utils;
 
-import android.annotation.TargetApi;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothHeadset;
 import android.content.ActivityNotFoundException;
@@ -18,7 +17,6 @@ import android.media.RingtoneManager;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
@@ -28,7 +26,6 @@ import android.provider.Settings;
 
 import androidx.annotation.NonNull;
 
-import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.View;
 import android.widget.Toast;
@@ -361,15 +358,11 @@ public class UtilityFun {
     }
 
     private static boolean checkSystemWritePermission(Context context) {
-        boolean retVal = true;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            retVal = Settings.System.canWrite(context);
-            Log.d(Constants.TAG, "Can Write Settings: " + retVal);
-        }
+        boolean retVal = Settings.System.canWrite(context);
+        Log.d(Constants.TAG, "Can Write Settings: " + retVal);
         return retVal;
     }
 
-    @TargetApi(Build.VERSION_CODES.M)
     private static void openAndroidPermissionsMenu(Context context) {
         Intent intent = new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + context.getPackageName()));
         //intent.setData(Uri.parse("package:" + context.getPackageName()));
@@ -504,11 +497,7 @@ public class UtilityFun {
                     + MyApp.getContext().getString(R.string.def_album_art_custom_image));
         } catch (OutOfMemoryError e) {
             //return batman in case user selected image causes out of memory
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                return MyApp.getContext().getDrawable(R.drawable.ic_batman_1);
-            } else {
-                return MyApp.getContext().getResources().getDrawable(R.drawable.ic_batman_1);
-            }
+            return MyApp.getContext().getDrawable(R.drawable.ic_batman_1);
         }
     }
 
@@ -536,31 +525,5 @@ public class UtilityFun {
         BluetoothAdapter mBluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
         return mBluetoothAdapter != null && mBluetoothAdapter.isEnabled()
                 && mBluetoothAdapter.getProfileConnectionState(BluetoothHeadset.HEADSET) == BluetoothHeadset.STATE_CONNECTED;
-    }
-
-
-    /**
-     * This method converts dp unit to equivalent pixels, depending on device density.
-     *
-     * @param dp      A value in dp (density independent pixels) unit. Which we need to convert into pixels
-     * @param context Context to get resources and device specific display metrics
-     * @return A float value to represent px equivalent to dp depending on device density
-     */
-    public static float convertDpToPixel(float dp, Context context) {
-        Resources resources = context.getResources();
-        DisplayMetrics metrics = resources.getDisplayMetrics();
-        float px = dp * ((float) metrics.densityDpi / DisplayMetrics.DENSITY_DEFAULT);
-        return px;
-    }
-
-    /**
-     * This method converts device specific pixels to density independent pixels.
-     *
-     * @param px      A value in px (pixels) unit. Which we need to convert into db
-     * @param context Context to get resources and device specific display metrics
-     * @return A float value to represent dp equivalent to px value
-     */
-    public static float convertPixelsToDp(float px, Context context) {
-        return px / ((float) context.getResources().getDisplayMetrics().densityDpi / DisplayMetrics.DENSITY_DEFAULT);
     }
 }

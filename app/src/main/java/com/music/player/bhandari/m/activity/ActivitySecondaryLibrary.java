@@ -99,7 +99,6 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
     private SecondaryLibraryAdapter adapter;
 
     private BroadcastReceiver mReceiverForMiniPLayerUpdate;
-    private BroadcastReceiver mReceiverForDataReady;
     @BindView(R.id.song_name_mini_player)
     TextView songNameMiniPlayer;
     @BindView(R.id.artist_mini_player)
@@ -127,8 +126,6 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
     @BindView(R.id.artistBio)
     ExpandableTextView artistBio;
 
-    @BindView(R.id.app_bar_layout_secondary_library)
-    AppBarLayout appBarLayout;
     private long mLastClickTime;
 
     private int status;
@@ -454,13 +451,6 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
             }
         };
 
-        mReceiverForDataReady = new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context context, Intent intent) {
-                border.setVisibility(View.VISIBLE);
-            }
-        };
-
         miniPlayer.setOnClickListener(this);
 
         buttonPlay.setOnClickListener(this);
@@ -705,7 +695,7 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
                 return true;
             }
             case R.id.action_settings ->
-                    startActivity(new Intent(this, ActivitySettings.class).putExtra("ad", true));
+                    startActivity(new Intent(this, ActivitySettings.class));
             case R.id.action_sleep_timer -> setSleepTimerDialog(this);
             case R.id.action_equ ->
                     EqualizerHelper.openEqualizer(this, playerService, rootView);
@@ -813,8 +803,6 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
         }
         LocalBroadcastManager.getInstance(getApplicationContext()).registerReceiver(mReceiverForMiniPLayerUpdate
                 , new IntentFilter(Constants.ACTION.COMPLETE_UI_UPDATE));
-        LocalBroadcastManager.getInstance(getApplicationContext()).registerReceiver(mReceiverForMiniPLayerUpdate
-                , new IntentFilter(Constants.ACTION.SECONDARY_ADAPTER_DATA_READY));
         updateMiniplayerUI();
     }
 
@@ -822,7 +810,6 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
     protected void onPause() {
         MyApp.isAppVisible = false;
         LocalBroadcastManager.getInstance(getApplicationContext()).unregisterReceiver(mReceiverForMiniPLayerUpdate);
-        LocalBroadcastManager.getInstance(getApplicationContext()).unregisterReceiver(mReceiverForDataReady);
         super.onPause();
     }
 

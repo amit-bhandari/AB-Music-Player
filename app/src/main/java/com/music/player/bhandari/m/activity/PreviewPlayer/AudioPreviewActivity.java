@@ -523,10 +523,6 @@ public class AudioPreviewActivity extends Activity implements MediaPlayer.OnComp
                     pausePlayback();
                 }
             }
-            case R.id.grp_transparent_wrapper -> {
-                stopPlaybackAndTeardown();
-                finish();
-            }
             default -> {
             }
         }

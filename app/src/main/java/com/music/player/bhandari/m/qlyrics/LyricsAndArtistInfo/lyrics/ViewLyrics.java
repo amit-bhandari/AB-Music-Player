@@ -27,12 +27,8 @@ import android.view.View;
 import android.widget.Toast;
 
 import com.afollestad.materialdialogs.MaterialDialog;
-import com.music.player.bhandari.m.R;
 import com.music.player.bhandari.m.UIElementHelper.MyDialogBuilder;
-import com.music.player.bhandari.m.UIElementHelper.TypeFaceHelper;
 import com.music.player.bhandari.m.model.TrackItem;
-import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.Levenshtein;
-import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.annotations.Reflection;
 import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.Net;
 import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.offlineStorage.OfflineStorageLyrics;
 import com.squareup.okhttp.MediaType;
@@ -60,7 +56,6 @@ import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 
 import static com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics.Lyrics.NEGATIVE_RESULT;
-import static com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics.Lyrics.NO_RESULT;
 import static com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics.Lyrics.POSITIVE_RESULT;
 import static com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics.Lyrics.SEARCH_ITEM;
 
@@ -91,12 +86,6 @@ public class ViewLyrics {
     /*
      * Search function
      */
-
-    @Reflection
-    public static Lyrics fromURL(String url, String artist, String title) {
-        // TODO: support ViewLyrics URL
-        return new Lyrics(NO_RESULT);
-    }
 
     public static Lyrics fromMetaData(String artist, String title) throws IOException, NoSuchAlgorithmException, SAXException, ParserConfigurationException {
         ArrayList<Lyrics> results =
@@ -132,10 +121,6 @@ public class ViewLyrics {
         }
         url = url.replace("minilyrics", "viewlyrics");
 
-        int artistDistance = Levenshtein.distance(results.get(0).getOriginalArtist(), artist);
-        int titleDistance = Levenshtein.distance(results.get(0).getTrack(), title);
-
-
         Lyrics result = new Lyrics(POSITIVE_RESULT);
         result.setTitle(foundTitle);
         result.setArtist(foundArtist);
@@ -146,7 +131,7 @@ public class ViewLyrics {
         String[] arr = Net.getUrlAsString(url).replaceAll("(\\[(?=.[a-z]).+\\]|<.+?>|www.*[\\s])", "").replaceAll("[\n]\\[(.*?)\\]+[\\s]", "").split("\n");
         String output = "";
 
-        if (url.endsWith("txt") /*|| artistDistance > 6 || titleDistance > 6*/) {
+        if (url.endsWith("txt")) {
 
             for (String line : arr) {
                 output = output.concat(line + "\n");
@@ -264,7 +249,7 @@ public class ViewLyrics {
 
                                         Log.d("ViewLyrics", "onLyricsDownloaded: lyrics type " + (url.endsWith("lrc") ? "lrc" : "txt"));
 
-                                        if (url.endsWith("txt") /*|| artistDistance > 6 || titleDistance > 6*/) {
+                                        if (url.endsWith("txt")) {
                                             for (String line : arr) {
                                                 output = output.concat(line + "\n");
                                             }
@@ -283,16 +268,14 @@ public class ViewLyrics {
 
                                         }
 
-                                        if (item != null && result.getFlag() == Lyrics.POSITIVE_RESULT) {
+                                        if (item != null) {
                                             // Log.v(Constants.L_TAG,lyrics.getText() );
                                             OfflineStorageLyrics.clearLyricsFromDB(item);
                                             OfflineStorageLyrics.putLyricsInDB(result, item);
                                         }
 
                                         //delete current lyrics from cache so newly selected lyrics take effect
-                                        if (result.getFlag() == POSITIVE_RESULT) {
-                                            OfflineStorageLyrics.clearLyricsFromCache(result);
-                                        }
+                                        OfflineStorageLyrics.clearLyricsFromCache(result);
 
                                         handler.post(new Runnable() {
                                             @Override

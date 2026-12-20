@@ -19,7 +19,6 @@
 
 package com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics;
 
-import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.annotations.Reflection;
 import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.Net;
 
 import org.jsoup.HttpStatusException;
@@ -33,10 +32,6 @@ import java.util.regex.Pattern;
 
 public class AZLyrics {
 
-    @Reflection
-    public static final String domain = "www.azlyrics.com/";
-
-    @Reflection
     public static Lyrics fromMetaData(String artist, String song) {
         String htmlArtist = artist.replaceAll("[\\s'\"-]", "")
                 .replaceAll("&", "and").replaceAll("[^A-Za-z0-9]", "");

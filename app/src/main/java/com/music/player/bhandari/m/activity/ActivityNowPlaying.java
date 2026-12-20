@@ -132,8 +132,6 @@ public class ActivityNowPlaying extends AppCompatActivity implements
         View.OnClickListener, OnStartDragListener {
 
     int screenWidth, screenHeight;
-    private static final int LAUNCH_COUNT_BEFORE_POPUP = 15;
-    private static final int RC_SIGN_IN = 7;
     private long mLastClickTime;
     private boolean stopProgressRunnable = false;
     private boolean updateTimeTaskRunning = false;
@@ -174,7 +172,6 @@ public class ActivityNowPlaying extends AppCompatActivity implements
     private volatile String currentArtistBackKey = "";
     private ActivityNowPlaying.ViewPagerAdapter viewPagerAdapter;
     private AudioManager audioManager;
-    private boolean isInvokedFromFileExplorer = false;
 
     // bind player service
     private PlayerService playerService;
@@ -252,14 +249,6 @@ public class ActivityNowPlaying extends AppCompatActivity implements
 
                     }
                 });
-
-        if (getIntent().getAction() != null) {
-            if (getIntent().getAction().equals(Constants.ACTION.OPEN_FROM_FILE_EXPLORER)) {
-                isInvokedFromFileExplorer = true;
-            }
-        } else {
-            isInvokedFromFileExplorer = false;
-        }
 
         pref = MyApp.getPref();
         if (playerService != null && playerService.getCurrentTrack() != null) {
@@ -1030,11 +1019,6 @@ public class ActivityNowPlaying extends AppCompatActivity implements
             return;
         }
 
-        if (isInvokedFromFileExplorer) {
-            finish();
-            return;
-        }
-
         if (isTaskRoot()) {
             startActivity(new Intent(this, ActivityMain.class));
             overridePendingTransition(android.R.anim.slide_in_left, android.R.anim.slide_out_right);
@@ -1128,8 +1112,7 @@ public class ActivityNowPlaying extends AppCompatActivity implements
             case R.id.action_settings:
                 // finish();
                 startActivity(new Intent(this, ActivitySettings.class)
-                        .putExtra("launchedFrom", Constants.PREF_LAUNCHED_FROM.NOW_PLAYING)
-                        .putExtra("ad", true));
+                        .putExtra("launchedFrom", Constants.PREF_LAUNCHED_FROM.NOW_PLAYING));
                 overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left);
                 break;
 
@@ -1429,8 +1412,6 @@ public class ActivityNowPlaying extends AppCompatActivity implements
     }
 
     private void updateDisc() {
-        LocalBroadcastManager.getInstance(getApplicationContext())
-                .sendBroadcast(new Intent(Constants.ACTION.DISC_UPDATE));
         ((FragmentLyrics) viewPagerAdapter.getItem(Constants.EXIT_NOW_PLAYING_AT.LYRICS_FRAG)).runLyricThread();
         if (viewPager.getCurrentItem() == Constants.EXIT_NOW_PLAYING_AT.LYRICS_FRAG && playerService.getStatus() == PlayerService.PLAYING) {
             acquireWindowPowerLock(true);
@@ -1489,7 +1470,6 @@ public class ActivityNowPlaying extends AppCompatActivity implements
 
             @Override
             public void onStopTrackingTouch(SeekBar seekBar) {
-                int progress = seekBar.getProgress();
             }
         });
 
@@ -1569,31 +1549,6 @@ public class ActivityNowPlaying extends AppCompatActivity implements
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-    }
-
-    private void shareApp() {
-        try {
-            Intent i = new Intent(Intent.ACTION_SEND);
-            i.setType("text/plain");
-            i.putExtra(Intent.EXTRA_SUBJECT, getString(R.string.app_name));
-            String sAux = getString(R.string.main_act_share_app_text);
-            sAux = sAux + getString(R.string.share_app) + " \n\n";
-            i.putExtra(Intent.EXTRA_TEXT, sAux);
-            startActivity(Intent.createChooser(i, getString(R.string.main_act_share_app_choose)));
-        } catch (Exception e) {
-            // e.toString();
-        }
-    }
-
-    private void feedbackEmail() {
-        String myDeviceModel = Build.MODEL;
-        Intent emailIntent = new Intent(Intent.ACTION_SENDTO, Uri.fromParts(
-                "mailto", getString(R.string.au_email_id), null));
-        String[] address = new String[] { getString(R.string.au_email_id) };
-        emailIntent.putExtra(Intent.EXTRA_EMAIL, address);
-        emailIntent.putExtra(Intent.EXTRA_SUBJECT, "Feedback for " + myDeviceModel);
-        emailIntent.putExtra(Intent.EXTRA_TEXT, "Hello AndroidDevs, \n\n");
-        startActivity(Intent.createChooser(emailIntent, "Send Feedback"));
     }
 
     private void InitializeControlsUI() {
@@ -1709,7 +1664,6 @@ public class ActivityNowPlaying extends AppCompatActivity implements
         }
         mLastClickTime = SystemClock.elapsedRealtime();
         playerService.nextTrack();
-        LocalBroadcastManager.getInstance(this).sendBroadcast(new Intent(Constants.ACTION.PLAY_PAUSE_UI_UPDATE));
 
     }
 
@@ -1724,7 +1678,6 @@ public class ActivityNowPlaying extends AppCompatActivity implements
         }
         mLastClickTime = SystemClock.elapsedRealtime();
         playerService.prevTrack();
-        LocalBroadcastManager.getInstance(this).sendBroadcast(new Intent(Constants.ACTION.PLAY_PAUSE_UI_UPDATE));
 
     }
 
@@ -1736,7 +1689,6 @@ public class ActivityNowPlaying extends AppCompatActivity implements
         }
         mLastClickTime = SystemClock.elapsedRealtime();
         playClicked();
-        LocalBroadcastManager.getInstance(this).sendBroadcast(new Intent(Constants.ACTION.PLAY_PAUSE_UI_UPDATE));
     }
 
     private void playClicked() {

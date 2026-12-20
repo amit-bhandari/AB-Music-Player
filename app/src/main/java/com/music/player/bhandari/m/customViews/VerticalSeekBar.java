@@ -138,12 +138,4 @@ public class VerticalSeekBar extends androidx.appcompat.widget.AppCompatSeekBar 
 
     }
 
-    public synchronized void setMaximum(int maximum) {
-        setMax(maximum);
-    }
-
-    public synchronized int getMaximum() {
-        return getMax();
-    }
-
 }

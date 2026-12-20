@@ -271,7 +271,6 @@
     <string name="free_ad_removal_dialog_title_neu">Следуйте за мной</string>
     <string name="manual_color_title">Ручной выбор цвета</string>
     <string name="manual_color_error">неверный цвет</string>
-    <string name="reward_points_count_text">"Ваш текущий счет "</string>
     <string name="title_not_enough_reward_points">Больше нет бонусных баллов</string>
     <string name="hint_save_preset">Ввести название предустановки</string>
     <string name="title_load_preset">Загрузить предустановку</string>

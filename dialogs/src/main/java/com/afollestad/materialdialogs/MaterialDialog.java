@@ -45,10 +45,8 @@ import android.widget.TextView;
 import com.afollestad.materialdialogs.internal.MDButton;
 import com.afollestad.materialdialogs.internal.MDRootLayout;
 import com.afollestad.materialdialogs.internal.MDTintHelper;
-import com.afollestad.materialdialogs.internal.ThemeSingleton;
 import com.afollestad.materialdialogs.util.DialogUtils;
 import com.afollestad.materialdialogs.util.RippleHelper;
-import com.afollestad.materialdialogs.util.TypefaceHelper;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -1004,8 +1002,6 @@ public class MaterialDialog extends DialogBase
           return R.layout.md_listitem;
         case SINGLE:
           return R.layout.md_listitem_singlechoice;
-        case MULTI:
-          return R.layout.md_listitem_multichoice;
         default:
           throw new IllegalArgumentException("Not a valid list type");
       }
@@ -1211,9 +1207,6 @@ public class MaterialDialog extends DialogBase
           DialogUtils.resolveColor(context, android.R.attr.textColorPrimary);
       this.theme = DialogUtils.isColorDark(primaryTextColor) ? Theme.LIGHT : Theme.DARK;
 
-      // Load theme values from the ThemeSingleton if needed
-      checkSingleton();
-
       // Retrieve gravity settings from global theme attributes if needed
       this.titleGravity =
           DialogUtils.resolveGravityEnum(context, R.attr.md_title_gravity, this.titleGravity);
@@ -1226,13 +1219,6 @@ public class MaterialDialog extends DialogBase
           DialogUtils.resolveGravityEnum(context, R.attr.md_items_gravity, this.itemsGravity);
       this.buttonsGravity =
           DialogUtils.resolveGravityEnum(context, R.attr.md_buttons_gravity, this.buttonsGravity);
-
-      final String mediumFont = DialogUtils.resolveString(context, R.attr.md_medium_font);
-      final String regularFont = DialogUtils.resolveString(context, R.attr.md_regular_font);
-      try {
-        typeface(mediumFont, regularFont);
-      } catch (Throwable ignored) {
-      }
 
       if (this.mediumFont == null) {
         try {
@@ -1267,70 +1253,6 @@ public class MaterialDialog extends DialogBase
 
     public final Typeface getRegularFont() {
       return regularFont;
-    }
-
-    @SuppressWarnings("ConstantConditions")
-    private void checkSingleton() {
-      if (ThemeSingleton.get(false) == null) {
-        return;
-      }
-      ThemeSingleton s = ThemeSingleton.get();
-      if (s.darkTheme) {
-        this.theme = Theme.DARK;
-      }
-      if (s.titleColor != 0) {
-        this.titleColor = s.titleColor;
-      }
-      if (s.contentColor != 0) {
-        this.contentColor = s.contentColor;
-      }
-      if (s.positiveColor != null) {
-        this.positiveColor = s.positiveColor;
-      }
-      if (s.neutralColor != null) {
-        this.neutralColor = s.neutralColor;
-      }
-      if (s.negativeColor != null) {
-        this.negativeColor = s.negativeColor;
-      }
-      if (s.itemColor != 0) {
-        this.itemColor = s.itemColor;
-      }
-      if (s.icon != null) {
-        this.icon = s.icon;
-      }
-      if (s.backgroundColor != 0) {
-        this.backgroundColor = s.backgroundColor;
-      }
-      if (s.dividerColor != 0) {
-        this.dividerColor = s.dividerColor;
-      }
-      if (s.btnSelectorStacked != 0) {
-        this.btnSelectorStacked = s.btnSelectorStacked;
-      }
-      if (s.listSelector != 0) {
-        this.listSelector = s.listSelector;
-      }
-      if (s.btnSelectorPositive != 0) {
-        this.btnSelectorPositive = s.btnSelectorPositive;
-      }
-      if (s.btnSelectorNeutral != 0) {
-        this.btnSelectorNeutral = s.btnSelectorNeutral;
-      }
-      if (s.btnSelectorNegative != 0) {
-        this.btnSelectorNegative = s.btnSelectorNegative;
-      }
-      if (s.widgetColor != 0) {
-        this.widgetColor = s.widgetColor;
-      }
-      if (s.linkColor != null) {
-        this.linkColor = s.linkColor;
-      }
-      this.titleGravity = s.titleGravity;
-      this.contentGravity = s.contentGravity;
-      this.btnStackedGravity = s.btnStackedGravity;
-      this.itemsGravity = s.itemsGravity;
-      this.buttonsGravity = s.buttonsGravity;
     }
 
     public Builder title(@StringRes int titleRes) {
@@ -1376,8 +1298,7 @@ public class MaterialDialog extends DialogBase
     }
 
     /**
-     * Sets the fonts used in the dialog. It's recommended that you use {@link #typeface(String,
-     * String)} instead, to avoid duplicate Typeface allocations and high memory usage.
+     * Sets the fonts used in the dialog.
      *
      * @param medium The font used on titles and action buttons. Null uses device default.
      * @param regular The font used everywhere else, like on the content and list items. Null uses
@@ -1387,32 +1308,6 @@ public class MaterialDialog extends DialogBase
     public Builder typeface(@Nullable Typeface medium, @Nullable Typeface regular) {
       this.mediumFont = medium;
       this.regularFont = regular;
-      return this;
-    }
-
-    /**
-     * Sets the fonts used in the dialog, by file names. This also uses TypefaceHelper in order to
-     * avoid any un-needed allocations (it recycles typefaces for you).
-     *
-     * @param medium The name of font in assets/fonts used on titles and action buttons (null uses
-     *     device default). E.g. [your-project]/app/main/assets/fonts/[medium]
-     * @param regular The name of font in assets/fonts used everywhere else, like content and list
-     *     items (null uses device default). E.g. [your-project]/app/main/assets/fonts/[regular]
-     * @return The Builder instance so you can chain calls to it.
-     */
-    public Builder typeface(@Nullable String medium, @Nullable String regular) {
-      if (medium != null && !medium.trim().isEmpty()) {
-        this.mediumFont = TypefaceHelper.get(this.context, medium);
-        if (this.mediumFont == null) {
-          throw new IllegalArgumentException("No font asset found for \"" + medium + "\"");
-        }
-      }
-      if (regular != null && !regular.trim().isEmpty()) {
-        this.regularFont = TypefaceHelper.get(this.context, regular);
-        if (this.regularFont == null) {
-          throw new IllegalArgumentException("No font asset found for \"" + regular + "\"");
-        }
-      }
       return this;
     }
 

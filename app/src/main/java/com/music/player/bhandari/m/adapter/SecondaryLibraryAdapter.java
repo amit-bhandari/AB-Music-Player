@@ -9,7 +9,6 @@ import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.PopupMenu;
@@ -354,7 +353,6 @@ public class SecondaryLibraryAdapter extends RecyclerView.Adapter<SecondaryLibra
 
     class MyViewHolder extends RecyclerView.ViewHolder implements View.OnClickListener {
         TextView title, secondary, count;
-        ImageButton popUp;
 
         MyViewHolder(View itemView) {
             super(itemView);
@@ -363,7 +361,6 @@ public class SecondaryLibraryAdapter extends RecyclerView.Adapter<SecondaryLibra
             count = itemView.findViewById(R.id.count);
 
             itemView.findViewById(R.id.album_art_wrapper).setVisibility(View.GONE);
-            popUp = itemView.findViewById(R.id.menuPopup);
             itemView.setOnClickListener(this);
             itemView.findViewById(R.id.menuPopup).setOnClickListener(this);
             itemView.findViewById(R.id.imageVIewForStubAlbumArt).setVisibility(View.GONE);

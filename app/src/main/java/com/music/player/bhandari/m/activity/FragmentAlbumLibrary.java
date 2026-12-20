@@ -12,7 +12,6 @@ import android.os.Bundle;
 
 import androidx.fragment.app.Fragment;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import androidx.recyclerview.widget.DefaultItemAnimator;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -27,8 +26,6 @@ import com.music.player.bhandari.m.adapter.AlbumLibraryAdapter;
 import com.music.player.bhandari.m.model.Constants;
 import com.music.player.bhandari.m.model.MusicLibrary;
 import com.music.player.bhandari.m.MyApp;
-
-import java.util.concurrent.Executors;
 
 
 /**
@@ -47,7 +44,7 @@ import java.util.concurrent.Executors;
  * limitations under the License.
  */
 
-public class FragmentAlbumLibrary extends Fragment implements SwipeRefreshLayout.OnRefreshListener {
+public class FragmentAlbumLibrary extends Fragment {
 
     private RecyclerView mRecyclerView;
     private FastScroller fastScroller;
@@ -152,22 +149,6 @@ public class FragmentAlbumLibrary extends Fragment implements SwipeRefreshLayout
         return layout;
     }
 
-
-    @Override
-    public void onRefresh() {
-        Executors.newSingleThreadExecutor().execute(new Runnable() {
-            @Override
-            public void run() {
-                MusicLibrary.getInstance().RefreshLibrary();
-                try {
-                    Thread.sleep(2000);
-                } catch (InterruptedException e) {
-                    e.printStackTrace();
-                }
-
-            }
-        });
-    }
 
     @Override
     public void onDestroyView() {
