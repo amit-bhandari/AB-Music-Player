@@ -32,35 +32,8 @@ public class WAVHeader {
         setHeader();
     }
 
-    public byte[] getWAVHeader() {
-        return mHeader;
-    }
-
     public static byte[] getWAVHeader(int sampleRate, int numChannels, int numSamples) {
         return new WAVHeader(sampleRate, numChannels, numSamples).mHeader;
-    }
-
-    public String toString() {
-        String str = "";
-        if (mHeader == null) {
-            return str;
-        }
-        int num_32bits_per_lines = 8;
-        int count = 0;
-        for (byte b : mHeader) {
-            boolean break_line = count > 0 && count % (num_32bits_per_lines * 4) == 0;
-            boolean insert_space = count > 0 && count % 4 == 0 && !break_line;
-            if (break_line) {
-                str += '\n';
-            }
-            if (insert_space) {
-                str += ' ';
-            }
-            str += String.format("%02X", b);
-            count++;
-        }
-
-        return str;
     }
 
     private void setHeader() {

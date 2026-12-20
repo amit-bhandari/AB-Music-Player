@@ -17,13 +17,11 @@
 package com.music.player.bhandari.m.ringtoneCutter;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.content.res.Configuration;
 import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Bundle;
@@ -78,12 +76,7 @@ public class RingdroidEditActivity extends AppCompatActivity
         WaveformView.WaveformListener {
     private long mLoadingLastUpdateTime;
     private boolean mLoadingKeepGoing;
-    private long mRecordingLastUpdateTime;
-    private boolean mRecordingKeepGoing;
-    private double mRecordingTime;
     private boolean mFinishActivity;
-    private TextView mTimerTextView;
-    private AlertDialog mAlertDialog;
     private MaterialDialog mProgressDialog;
     private SoundFile mSoundFile;
     private File mFile;
@@ -91,20 +84,17 @@ public class RingdroidEditActivity extends AppCompatActivity
     private String mArtist;
     private String mTitle;
     private int mNewFileKind;
-    private boolean mWasGetContentIntent;
     private WaveformView mWaveformView;
     private MarkerView mStartMarker;
     private MarkerView mEndMarker;
     private TextView mStartText;
     private TextView mEndText;
     //private TextView mInfo;
-    private String mInfoContent;
     private ImageButton mPlayButton;
     private ImageButton mRewindButton;
     private ImageButton mFfwdButton;
     private View rootView;
     private boolean mKeyDown;
-    private String mCaption = "";
     private int mWidth;
     private int mMaxPos;
     private int mStartPos;
@@ -134,16 +124,7 @@ public class RingdroidEditActivity extends AppCompatActivity
     private int mMarkerBottomOffset;
 
     private Thread mLoadSoundFileThread;
-    private Thread mRecordAudioThread;
     private Thread mSaveSoundFileThread;
-
-    // Result codes
-    private static final int REQUEST_CODE_CHOOSE_CONTACT = 1;
-
-    /**
-     * This is a special intent action that means "edit a sound file".
-     */
-    public static final String EDIT = "com.ringdroid.action.EDIT";
 
     //
     // Public methods and protected overrides
@@ -176,20 +157,12 @@ public class RingdroidEditActivity extends AppCompatActivity
         mPlayer = null;
         mIsPlaying = false;
 
-        mAlertDialog = null;
         mProgressDialog = null;
 
         mLoadSoundFileThread = null;
-        mRecordAudioThread = null;
         mSaveSoundFileThread = null;
 
         Intent intent = getIntent();
-
-        // If the Ringdroid media select activity was launched via a
-        // GET_CONTENT intent, then we shouldn't display a "saved"
-        // message when the user saves, we should just return whatever
-        // they create.
-        mWasGetContentIntent = intent.getExtras().getBoolean("was_get_content_intent", false);
 
         mFilename = intent.getExtras().getString("file_path")
                 .replaceFirst("file://", "")
@@ -204,11 +177,7 @@ public class RingdroidEditActivity extends AppCompatActivity
 
         mHandler.postDelayed(mTimerRunnable, 100);
 
-        if (!mFilename.equals("record")) {
-            loadFromFile();
-        } else {
-            recordAudio();
-        }
+        loadFromFile();
     }
 
 
@@ -234,20 +203,13 @@ public class RingdroidEditActivity extends AppCompatActivity
         Log.v("Ringdroid", "EditActivity OnDestroy");
 
         mLoadingKeepGoing = false;
-        mRecordingKeepGoing = false;
         closeThread(mLoadSoundFileThread);
-        closeThread(mRecordAudioThread);
         closeThread(mSaveSoundFileThread);
         mLoadSoundFileThread = null;
-        mRecordAudioThread = null;
         mSaveSoundFileThread = null;
         if (mProgressDialog != null) {
             mProgressDialog.dismiss();
             mProgressDialog = null;
-        }
-        if (mAlertDialog != null) {
-            mAlertDialog.dismiss();
-            mAlertDialog = null;
         }
 
         if (mPlayer != null) {
@@ -259,49 +221,6 @@ public class RingdroidEditActivity extends AppCompatActivity
         }
 
         super.onDestroy();
-    }
-
-    /**
-     * Called with an Activity we started with an Intent returns.
-     */
-    @Override
-    protected void onActivityResult(int requestCode,
-                                    int resultCode,
-                                    Intent dataIntent) {
-        Log.v("Ringdroid", "EditActivity onActivityResult");
-        if (requestCode == REQUEST_CODE_CHOOSE_CONTACT) {
-            // The user finished saving their ringtone and they're
-            // just applying it to a contact.  When they return here,
-            // they're done.
-            finish();
-            return;
-        }
-    }
-
-    /**
-     * Called when the orientation changes and/or the keyboard is shown
-     * or hidden.  We don't need to recreate the whole activity in this
-     * case, but we do need to redo our layout somewhat.
-     */
-    @Override
-    public void onConfigurationChanged(Configuration newConfig) {
-        Log.v("Ringdroid", "EditActivity onConfigurationChanged");
-        final int saveZoomLevel = mWaveformView.getZoomLevel();
-        super.onConfigurationChanged(newConfig);
-
-        loadGui();
-
-        mHandler.postDelayed(new Runnable() {
-            public void run() {
-                mStartMarker.requestFocus();
-                markerFocus(mStartMarker);
-
-                mWaveformView.setZoomLevel(saveZoomLevel);
-                mWaveformView.recomputeHeights(mDensity);
-
-                updateDisplay();
-            }
-        }, 500);
     }
 
     @Override
@@ -763,7 +682,6 @@ public class RingdroidEditActivity extends AppCompatActivity
                 } catch (final Exception e) {
                     mProgressDialog.dismiss();
                     e.printStackTrace();
-                    mInfoContent = e.toString();
                     /*runOnUiThread(new Runnable() {
                         public void run() {
                             mInfo.setText(mInfoContent);
@@ -794,113 +712,6 @@ public class RingdroidEditActivity extends AppCompatActivity
         mLoadSoundFileThread.start();
     }
 
-    private void recordAudio() {
-        mFile = null;
-        mTitle = null;
-        mArtist = null;
-
-        mRecordingLastUpdateTime = getCurrentTime();
-        mRecordingKeepGoing = true;
-        mFinishActivity = false;
-        AlertDialog.Builder adBuilder = new AlertDialog.Builder(RingdroidEditActivity.this);
-        adBuilder.setTitle(getResources().getText(R.string.progress_dialog_recording));
-        adBuilder.setCancelable(true);
-        adBuilder.setNegativeButton(
-                getResources().getText(R.string.progress_dialog_cancel),
-                new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface dialog, int id) {
-                        mRecordingKeepGoing = false;
-                        mFinishActivity = true;
-                    }
-                });
-        adBuilder.setPositiveButton(
-                getResources().getText(R.string.progress_dialog_stop),
-                new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface dialog, int id) {
-                        mRecordingKeepGoing = false;
-                    }
-                });
-        // TODO(nfaralli): try to use a FrameLayout and pass it to the following inflate call.
-        // Using null, android:layout_width etc. may not work (hence text is at the top of view).
-        // On the other hand, if the text is big enough, this is good enough.
-        adBuilder.setView(getLayoutInflater().inflate(R.layout.record_audio, null));
-        mAlertDialog = adBuilder.show();
-
-        mTimerTextView = (TextView) mAlertDialog.findViewById(R.id.record_audio_timer);
-
-        final SoundFile.ProgressListener listener =
-                new SoundFile.ProgressListener() {
-                    public boolean reportProgress(double elapsedTime) {
-                        long now = getCurrentTime();
-                        if (now - mRecordingLastUpdateTime > 5) {
-                            mRecordingTime = elapsedTime;
-                            // Only UI thread can update Views such as TextViews.
-                            runOnUiThread(new Runnable() {
-                                public void run() {
-                                    int min = (int) (mRecordingTime / 60);
-                                    float sec = (float) (mRecordingTime - 60 * min);
-                                    mTimerTextView.setText(String.format("%d:%05.2f", min, sec));
-                                }
-                            });
-                            mRecordingLastUpdateTime = now;
-                        }
-                        return mRecordingKeepGoing;
-                    }
-                };
-
-        // Record the audio stream in a background thread
-        mRecordAudioThread = new Thread() {
-            public void run() {
-                try {
-                    mSoundFile = SoundFile.record(listener);
-                    if (mSoundFile == null) {
-                        mAlertDialog.dismiss();
-                        Runnable runnable = new Runnable() {
-                            public void run() {
-                                showFinalAlert(
-                                        new Exception(),
-                                        getResources().getText(R.string.record_error)
-                                );
-                            }
-                        };
-                        mHandler.post(runnable);
-                        return;
-                    }
-                    mPlayer = new SamplePlayer(mSoundFile);
-                } catch (final Exception e) {
-                    mAlertDialog.dismiss();
-                    e.printStackTrace();
-                    mInfoContent = e.toString();
-                    /*runOnUiThread(new Runnable() {
-                        public void run() {
-                            mInfo.setText(mInfoContent);
-                        }
-                    });*/
-
-                    Runnable runnable = new Runnable() {
-                        public void run() {
-                            showFinalAlert(e, getResources().getText(R.string.record_error));
-                        }
-                    };
-                    mHandler.post(runnable);
-                    return;
-                }
-                mAlertDialog.dismiss();
-                if (mFinishActivity) {
-                    RingdroidEditActivity.this.finish();
-                } else {
-                    Runnable runnable = new Runnable() {
-                        public void run() {
-                            finishOpeningSoundFile();
-                        }
-                    };
-                    mHandler.post(runnable);
-                }
-            }
-        };
-        mRecordAudioThread.start();
-    }
-
     private void finishOpeningSoundFile() {
         mWaveformView.setSoundFile(mSoundFile);
         mWaveformView.recomputeHeights(mDensity);
@@ -917,14 +728,6 @@ public class RingdroidEditActivity extends AppCompatActivity
         resetPositions();
         if (mEndPos > mMaxPos)
             mEndPos = mMaxPos;
-
-        mCaption =
-                mSoundFile.getFiletype() + ", " +
-                        mSoundFile.getSampleRate() + " Hz, " +
-                        mSoundFile.getAvgBitrateKbps() + " kbps, " +
-                        formatTime(mMaxPos) + " " +
-                        getResources().getString(R.string.time_seconds);
-        //mInfo.setText(mCaption);
 
         updateDisplay();
     }
@@ -1388,7 +1191,6 @@ public class RingdroidEditActivity extends AppCompatActivity
                         if (outFile.exists()) {
                             outFile.delete();
                         }
-                        mInfoContent = e.toString();
                         /*runOnUiThread(new Runnable() {
                             public void run() {
                                 mInfo.setText(mInfoContent);
@@ -1431,7 +1233,6 @@ public class RingdroidEditActivity extends AppCompatActivity
                 } catch (final Exception e) {
                     mProgressDialog.dismiss();
                     e.printStackTrace();
-                    mInfoContent = e.toString();
                     /*runOnUiThread(new Runnable() {
                         public void run() {
                             mInfo.setText(mInfoContent);
@@ -1521,12 +1322,6 @@ public class RingdroidEditActivity extends AppCompatActivity
         Uri uri = MediaStore.Audio.Media.getContentUriForPath(outPath);
         final Uri newUri = getContentResolver().insert(uri, values);
         setResult(RESULT_OK, new Intent().setData(newUri));
-
-        // If Ringdroid was launched to get content, just return
-        if (mWasGetContentIntent) {
-            finish();
-            return;
-        }
 
         // There's nothing more to do with music or an alarm.  Show a
         // success message and then quit.
@@ -1622,18 +1417,6 @@ public class RingdroidEditActivity extends AppCompatActivity
         AfterSaveActionDialog dlog = new AfterSaveActionDialog(
                 this, message);
         dlog.show();
-    }
-
-    private void chooseContactForRingtone(Uri uri) {
-        try {
-            Intent intent = new Intent(Intent.ACTION_EDIT, uri);
-            intent.setClassName(
-                    "com.ringdroid",
-                    "com.ringdroid.ChooseContactActivity");
-            startActivityForResult(intent, REQUEST_CODE_CHOOSE_CONTACT);
-        } catch (Exception e) {
-            Log.e("Ringdroid", "Couldn't open Choose Contact window");
-        }
     }
 
     private void onSave() {
