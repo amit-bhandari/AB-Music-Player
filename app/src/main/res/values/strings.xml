@@ -510,7 +510,7 @@
     <string name="title_remove_watermark">Remove Watermark</string>
 
 
-    <string name="whats_new">• Fixed equalizer reverb presets not having an audible effect during playback!\n\n• Fixed back gesture exiting the app immediately instead of going back or asking to press again!</string>
+    <string name="whats_new">• Fresh new design for the Artists, Genres, and Playlists tabs.\n\n• Artist Bio is back in Now Playing and Artist pages.\n\n• Lots of bug fixes, including remembering your last played song and queue, Lyric Cards saving and sharing, lyrics display and search, and deleting saved lyrics.</string>
 
     <!-- Equalizer things -->
     <string name="preset_none">None</string>
