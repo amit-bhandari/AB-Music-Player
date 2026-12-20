@@ -166,39 +166,6 @@ public class OfflineStorageLyrics {
 
     }
 
-    public static boolean isLyricsPresentInDB(long id) {
-
-        SQLiteDatabase db = null;
-        Cursor cursor = null;
-        try {
-            DbHelperLyrics dbHelperLyrics = new DbHelperLyrics(MyApp.getContext());
-            db = dbHelperLyrics.getReadableDatabase();
-            dbHelperLyrics.onCreate(db);
-
-            String where = DbHelperLyrics._ID + " = " + id;
-
-            cursor = db.query(DbHelperLyrics.TABLE_NAME, new String[]{DbHelperLyrics.LYRICS}
-                    , where, null, null, null, null, "1");
-
-            if (cursor != null && cursor.getCount() != 0) {
-                cursor.close();
-                return true;
-            } else {
-                return false;
-            }
-
-        } catch (Exception e) {
-            return false;
-        } finally {
-            if (cursor != null) {
-                cursor.close();
-            }
-            if (db != null) {
-                db.close();
-            }
-        }
-    }
-
     //methods for storing and retrieving lyrics for external/explored tracks
     //unlike library tracks in AB Music, these track items use id -1
     public static Lyrics getExternalLyricsFromDB(TrackItem item) {
@@ -334,31 +301,6 @@ public class OfflineStorageLyrics {
                 db.close();
             }
         }
-    }
-
-    //clear lyrics based on track title and id = -1, used in lyric view screen
-    public static boolean clearLyricsFromDB(String track) {
-
-        SQLiteDatabase db = null;
-        try {
-            DbHelperLyrics dbHelperLyrics = new DbHelperLyrics(MyApp.getContext());
-            db = dbHelperLyrics.getWritableDatabase();
-            dbHelperLyrics.onCreate(db);
-
-            String where = DbHelperLyrics.KEY_TITLE + " = '" + track.replace("'", "''") + "'  AND "
-                    + DbHelperLyrics._ID + " = -1";
-
-            int i = db.delete(DbHelperLyrics.TABLE_NAME, where, null);
-
-            return i >= 1;
-        } catch (Exception e) {
-            return false;
-        } finally {
-            if (db != null) {
-                db.close();
-            }
-        }
-
     }
 
     //clear lyrics given track title and track id (used from saved lyrics screen)
