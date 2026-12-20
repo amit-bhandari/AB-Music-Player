@@ -294,10 +294,6 @@
                     pop up menu for particular folder.</string>
     <string name="pos_how_to_add">Got it!</string>
 
-    <string name="reward_dialog_content">AB Music utilizes 2 reward points for displaying 1 lyric.
-            To refill reward points, click on Refill button below to watch an ad.
-            Your account will be refilled with anything between 1500-2500 reward points.
-             </string>
     <string name="title_reward_points">Reward points!</string>
     <string name="pos_reward_points">Refill</string>
     <string name="neg_reward_points">Cancel</string>
@@ -305,7 +301,6 @@
     <string name="content_loading_ad">Please wait while we load your reward video…</string>
     <string name="title_loading_ad">Loading…</string>
 
-    <string name="reward_points_count_text">Your current reward points count is</string>
     <string name="reward_points_exhausted">Your reward points have been exhausted, please refill to continue getting lyrics. Click here to refill now!</string>
     <string name="not_enough_reward_points_for_batch_lyrics">You do not seem to have enough Reward Points for downloading batch lyrics.
             If you choose to start batch lyrics download anyway, download will be skipped as soon as reward points are exhausted.
