@@ -68,6 +68,7 @@ import com.music.player.bhandari.m.model.MusicLibrary;
 import com.music.player.bhandari.m.model.TrackItem;
 import com.music.player.bhandari.m.MyApp;
 import com.music.player.bhandari.m.model.PlaylistManager;
+import com.music.player.bhandari.m.utils.ReviewPromptManager;
 import com.music.player.bhandari.m.utils.UtilityFun;
 import com.music.player.bhandari.m.widget.WidgetReceiver;
 import com.squareup.seismic.ShakeDetector;
@@ -178,6 +179,21 @@ public class PlayerService extends Service implements
             @Override
             public void onCompletion(MediaPlayer arg0) {
                 Log.d("PlayerService", "onCompletion: " + arg0);
+                TrackItem completedTrack = currentTrack;
+                if (completedTrack != null && isMediaPlayerPrepared) {
+                    long durationMs = completedTrack.getDurInt();
+                    if (durationMs <= 3000) {
+                        try {
+                            int mpDuration = arg0.getDuration();
+                            if (mpDuration > 0) {
+                                durationMs = mpDuration;
+                            }
+                        } catch (Exception ignored) {
+                        }
+                    }
+                    ReviewPromptManager.getInstance(getApplicationContext())
+                            .recordTrackCompletion(completedTrack.getId(), durationMs);
+                }
                 if (currentTrackPosition == trackList.size() - 1) {
                     if (MyApp.getPref().getInt(Constants.PREFERENCES.REPEAT, 0) == Constants.PREFERENCE_VALUES.REPEAT_ALL) {
                         playTrack(0);
@@ -235,6 +251,7 @@ public class PlayerService extends Service implements
             public boolean onError(MediaPlayer mediaPlayer, int i, int i1) {
                 isMediaPlayerPreparing = false;
                 isMediaPlayerPrepared = false;
+                ReviewPromptManager.getInstance(getApplicationContext()).recordPlaybackError();
                 Log.d("PlayerService", "onError: " + mediaPlayer + " " + i + " " + i1);
                 return false;
             }
@@ -948,10 +965,17 @@ public class PlayerService extends Service implements
     }
 
     public void swapPosition(int from, int to) {
+        swapPosition(from, to, true);
+    }
+
+    public void swapPosition(int from, int to, boolean trackQueueAction) {
         if (!trackList.isEmpty()) {
             long currentTrack = trackList.get(currentTrackPosition);
             Collections.swap(trackList, from, to);
             currentTrackPosition = trackList.indexOf(currentTrack);
+            if (trackQueueAction && from != to) {
+                ReviewPromptManager.getInstance(getApplicationContext()).recordQueueAction();
+            }
         }
     }
 
@@ -1124,6 +1148,7 @@ public class PlayerService extends Service implements
 
         TrackItem temp = MusicLibrary.getInstance().getTrackItemFromId(trackList.get(pos));
         if (temp == null) {
+            ReviewPromptManager.getInstance(getApplicationContext()).recordPlaybackError();
             Handler h = new Handler(getApplicationContext().getMainLooper());
 
             h.post(new Runnable() {
@@ -1167,14 +1192,19 @@ public class PlayerService extends Service implements
             playAfterPrepare = true;
             //mediaPlayer.prepare();
         } catch (FileNotFoundException e) {
+            ReviewPromptManager.getInstance(getApplicationContext()).recordPlaybackError();
             e.printStackTrace();
         } catch (IllegalArgumentException e) {
+            ReviewPromptManager.getInstance(getApplicationContext()).recordPlaybackError();
             e.printStackTrace();
         } catch (IllegalStateException e) {
+            ReviewPromptManager.getInstance(getApplicationContext()).recordPlaybackError();
             e.printStackTrace();
         } catch (IOException e) {
+            ReviewPromptManager.getInstance(getApplicationContext()).recordPlaybackError();
             e.printStackTrace();
         } catch (Exception e) {
+            ReviewPromptManager.getInstance(getApplicationContext()).recordPlaybackError();
             e.printStackTrace();
         }
         currentTrackPosition = pos;
@@ -1306,9 +1336,16 @@ public class PlayerService extends Service implements
                 whereToAdd = position where to add (immediately, atLast)
      */
     public void addToQ(long clickedOn, int whereToAdd) {
+        addToQ(clickedOn, whereToAdd, true);
+    }
+
+    public void addToQ(long clickedOn, int whereToAdd, boolean trackQueueAction) {
         int addPosition = (whereToAdd == Constants.ADD_TO_Q.IMMEDIATE_NEXT ? currentTrackPosition : trackList.size() - 1);
         try {
             trackList.add(addPosition + 1, clickedOn);
+            if (trackQueueAction) {
+                ReviewPromptManager.getInstance(getApplicationContext()).recordQueueAction();
+            }
         } catch (ArrayIndexOutOfBoundsException e) {
             Toast.makeText(getApplicationContext(), getString(R.string.error_adding_song_to_q), Toast.LENGTH_LONG).show();
         }

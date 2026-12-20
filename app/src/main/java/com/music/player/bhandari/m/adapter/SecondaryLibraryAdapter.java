@@ -31,6 +31,7 @@ import com.music.player.bhandari.m.model.PlaylistManager;
 import com.music.player.bhandari.m.model.TrackItem;
 import com.music.player.bhandari.m.model.dataItem;
 import com.music.player.bhandari.m.service.PlayerService;
+import com.music.player.bhandari.m.utils.ReviewPromptManager;
 import com.music.player.bhandari.m.utils.UtilityFun;
 
 import java.io.File;
@@ -107,6 +108,7 @@ public class SecondaryLibraryAdapter extends RecyclerView.Adapter<SecondaryLibra
         Collections.shuffle(temp);
         playerService.setTrackList(temp);
         playerService.playAtPosition(0);
+        recordSmartPlaylistPlaybackIfApplicable(temp.size());
     }
 
     public void bindService() {
@@ -299,6 +301,13 @@ public class SecondaryLibraryAdapter extends RecyclerView.Adapter<SecondaryLibra
         }
         playerService.setTrackList(temp);
         playerService.playAtPosition(position);
+        recordSmartPlaylistPlaybackIfApplicable(temp.size());
+    }
+
+    private void recordSmartPlaylistPlaybackIfApplicable(int trackCount) {
+        if (status == Constants.FRAGMENT_STATUS.PLAYLIST_FRAGMENT && playlist_name != null && context != null) {
+            ReviewPromptManager.getInstance(context).recordSmartPlaylistPlayback(playlist_name, trackCount);
+        }
     }
 
     private void AddToQ(int positionToAdd) {

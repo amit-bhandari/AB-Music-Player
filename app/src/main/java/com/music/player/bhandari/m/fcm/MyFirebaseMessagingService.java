@@ -31,6 +31,7 @@ import com.music.player.bhandari.m.activity.ActivityLyricView;
 import com.music.player.bhandari.m.activity.ActivityMain;
 import com.music.player.bhandari.m.model.Constants;
 import com.music.player.bhandari.m.utils.AppLaunchCountManager;
+import com.music.player.bhandari.m.utils.ReviewPromptManager;
 import com.music.player.bhandari.m.utils.UtilityFun;
 
 import java.io.IOException;
@@ -184,6 +185,10 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
                         break;
 
                     case "review":
+                        if (!AppLaunchCountManager.isEligibleForRatingAsk()
+                                || MyApp.getPref().getBoolean(MyApp.getContext().getString(R.string.pref_already_rated), false)) {
+                            return;
+                        }
                         reviewNotif(map);
                         break;
 
@@ -198,6 +203,9 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
 
                 if (mNotificationManager != null) {
                     mNotificationManager.notify(new Random().nextInt(), notification);
+                    if ("review".equals(type)) {
+                        ReviewPromptManager.getInstance(MyApp.getContext()).recordExternalReviewPromptDisplayed();
+                    }
                     try {
                         Bundle bundle = new Bundle();
                         bundle.putString(FirebaseAnalytics.Param.CONTENT_TYPE, "notification_displayed");
@@ -300,10 +308,11 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
                 Log.d("NotificationAction", "onHandleIntent: " + action);
                 switch (action) {
                     case ALREADY_RATED:
-                        MyApp.getPref().edit().putBoolean(getString(R.string.pref_already_rated), true).apply();
+                        ReviewPromptManager.getInstance(getApplicationContext()).markAlreadyRated();
                         break;
 
                     case RATE_NOW:
+                        ReviewPromptManager.getInstance(getApplicationContext()).markAlreadyRated();
                         final String appPackageName = getPackageName(); // getPackageName() from Context or Activity object
                         try {
                             startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + appPackageName)));

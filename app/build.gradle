@@ -171,6 +171,9 @@ dependencies {
     implementation 'com.google.firebase:firebase-database:22.0.1'
     implementation 'com.google.firebase:firebase-config:23.0.1'
 
+    // Google Play In-App Review
+    implementation 'com.google.android.play:review:2.0.2'
+
 
     //gson
     implementation 'com.google.code.gson:gson:2.13.2'

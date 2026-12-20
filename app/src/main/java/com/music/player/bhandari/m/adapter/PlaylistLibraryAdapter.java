@@ -40,6 +40,7 @@ import com.music.player.bhandari.m.model.MusicLibrary;
 import com.music.player.bhandari.m.model.PlaylistManager;
 import com.music.player.bhandari.m.model.dataItem;
 import com.music.player.bhandari.m.service.PlayerService;
+import com.music.player.bhandari.m.utils.ReviewPromptManager;
 import com.music.player.bhandari.m.utils.UtilityFun;
 
 import java.io.File;
@@ -432,6 +433,8 @@ public class PlaylistLibraryAdapter extends RecyclerView.Adapter<RecyclerView.Vi
         if (!trackList.isEmpty()) {
             playerService.setTrackList(trackList);
             playerService.playAtPosition(0);
+            ReviewPromptManager.getInstance(context)
+                    .recordSmartPlaylistPlayback(selectedPlaylistName, trackList.size());
         } else {
             //Toast.makeText(context,"empty playlist",Toast.LENGTH_SHORT).show();
             Snackbar.make(viewParent, context.getString(R.string.empty_play_list), Snackbar.LENGTH_SHORT).show();
@@ -481,8 +484,10 @@ public class PlaylistLibraryAdapter extends RecyclerView.Adapter<RecyclerView.Vi
             trackList.add(d.id);
         }
         if (!trackList.isEmpty()) {
+            boolean firstTrack = true;
             for (long id : trackList) {
-                playerService.addToQ(id, positionToAdd);
+                playerService.addToQ(id, positionToAdd, firstTrack);
+                firstTrack = false;
             }
             //to update the to be next field in notification
             MyApp.getService().PostNotification();

@@ -85,6 +85,7 @@ import com.music.player.bhandari.m.model.MusicLibrary;
 import com.music.player.bhandari.m.model.PlaylistManager;
 import com.music.player.bhandari.m.service.PlayerService;
 import com.music.player.bhandari.m.utils.AppLaunchCountManager;
+import com.music.player.bhandari.m.utils.ReviewPromptManager;
 import com.music.player.bhandari.m.utils.UtilityFun;
 
 import java.io.File;
@@ -180,10 +181,15 @@ public class ActivityMain extends AppCompatActivity
     int[] savedTabSeqInt = {0, 1, 2, 3, 4, 5};
 
     private boolean backPressedOnce = false;
+    private boolean isActivityResumed = false;
+    private boolean launchedFromNotificationDeepLink = false;
+    private final Runnable pendingReviewRunnable = this::attemptPendingReview;
 
     @Override
     protected void onNewIntent(Intent intent) {
         setIntent(intent);
+        launchedFromNotificationDeepLink = intent != null && (intent.getBooleanExtra("from_notif", false)
+                || intent.getBooleanExtra("search_lyric_on_launch", false));
         //go to tracks tab when clicked on add button in playlist section
         int moveToTab = intent.getIntExtra("move_to_tab", -1);
         if (moveToTab != -1) {
@@ -226,6 +232,10 @@ public class ActivityMain extends AppCompatActivity
         //bind music service
         //startService(new Intent(this,playerService.class));
 
+        launchedFromNotificationDeepLink = getIntent() != null
+                && (getIntent().getBooleanExtra("from_notif", false)
+                || getIntent().getBooleanExtra("search_lyric_on_launch", false));
+
         ColorHelper.setStatusBarGradiant(this);
         //if player service not running, kill the app
         playerService = MyApp.getService();
@@ -233,6 +243,9 @@ public class ActivityMain extends AppCompatActivity
             restartAppPreservingLaunchExtras();
             finish();
             return;
+        }
+        if (savedInstanceState == null) {
+            ReviewPromptManager.getInstance(this).startNewUiSession();
         }
 
         int themeSelector = MyApp.getPref().getInt(getString(R.string.pref_theme), Constants.PRIMARY_COLOR.LIGHT);
@@ -547,6 +560,7 @@ public class ActivityMain extends AppCompatActivity
 
     private void firstTimeInfoManage() {
         if (!MyApp.getPref().getBoolean(getString(R.string.pref_lock_button_info_shown), false)) {
+            ReviewPromptManager.getInstance(this).markOnboardingOrWhatsNewShownThisSession();
             showInfo(Constants.FIRST_TIME_INFO.MINI_PLAYER);
             return;
         }
@@ -567,6 +581,7 @@ public class ActivityMain extends AppCompatActivity
 
         //if updating or first install
         if (verCode != 0 && MyApp.getPref().getInt(getString(R.string.pref_version_code), -1) < verCode) {
+            ReviewPromptManager.getInstance(this).markOnboardingOrWhatsNewShownThisSession();
 
             MaterialDialog dialog = new MyDialogBuilder(this)
                     .title(getString(R.string.main_act_whats_new_title))
@@ -986,6 +1001,7 @@ public class ActivityMain extends AppCompatActivity
         // Handle action bar item clicks here. The action bar will
         // automatically handle clicks on the Home/Up button, so long
         // as you specify a parent activity in AndroidManifest.xml.
+        cancelPendingReviewPrompt();
 
         switch (item.getItemId()) {
             case R.id.action_settings:
@@ -1100,6 +1116,7 @@ public class ActivityMain extends AppCompatActivity
     }
 
     protected void handleSearch() {
+        cancelPendingReviewPrompt();
         if (isSearchOpened) { //test if the search is open
             if (getSupportActionBar() != null) {
                 getSupportActionBar().setDisplayShowCustomEnabled(false);
@@ -1205,6 +1222,7 @@ public class ActivityMain extends AppCompatActivity
     @Override
     public boolean onNavigationItemSelected(@NonNull MenuItem item) {
         // Handle navigation view item clicks here.
+        cancelPendingReviewPrompt();
         int id = item.getItemId();
 
         if (id == R.id.nav_settings) {
@@ -1460,7 +1478,7 @@ public class ActivityMain extends AppCompatActivity
                 .onPositive(new MaterialDialog.SingleButtonCallback() {
                     @Override
                     public void onClick(@NonNull MaterialDialog dialog, @NonNull DialogAction which) {
-
+                        ReviewPromptManager.getInstance(ActivityMain.this).markAlreadyRated();
                         final String appPackageName = getPackageName(); // getPackageName() from Context or Activity object
                         try {
                             startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + appPackageName)));
@@ -1576,6 +1594,7 @@ public class ActivityMain extends AppCompatActivity
     @Override
     protected void onDestroy() {
         Log.v("TAG", "Main activity getting destroyed");
+        cancelPendingReviewPrompt();
         try {
             mHandler.removeCallbacksAndMessages(null);
             viewPager.clearOnPageChangeListeners();
@@ -1597,6 +1616,7 @@ public class ActivityMain extends AppCompatActivity
         }
         switch (view.getId()) {
             case R.id.mini_player:
+                cancelPendingReviewPrompt();
 
                 Intent intent = new Intent(getApplicationContext(), ActivityNowPlaying.class);
                 intent.setFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
@@ -1626,18 +1646,24 @@ public class ActivityMain extends AppCompatActivity
                     return;
                 }
                 mLastClickTime = SystemClock.elapsedRealtime();
+                boolean wasPlaying = playerService.getStatus() == PlayerService.PLAYING;
                 playerService.play();
 
 
                 if (playerService.getStatus() == PlayerService.PLAYING) {
                     buttonPlay.setImageDrawable(ContextCompat.getDrawable(this, R.drawable.ic_pause_black_24dp));
+                    cancelPendingReviewPrompt();
                 } else {
                     buttonPlay.setImageDrawable(ContextCompat.getDrawable(this, R.drawable.ic_play_arrow_black_24dp));
+                    if (wasPlaying && playerService.getStatus() == PlayerService.PAUSED) {
+                        scheduleReviewPrompt(600L);
+                    }
                 }
                 setTextAndIconColor();
                 break;
 
             case R.id.next_mini_plaayrer:
+                cancelPendingReviewPrompt();
                 ColorSwitchRunnableForImageView colorSwitchRunnableNext = new ColorSwitchRunnableForImageView((ImageView) view);
                 mHandler.post(colorSwitchRunnableNext);
                 if (SystemClock.elapsedRealtime() - mLastClickTime < 100) {
@@ -1651,6 +1677,7 @@ public class ActivityMain extends AppCompatActivity
                 break;
 
             case R.id.fab_lock:
+                cancelPendingReviewPrompt();
                 if (MyApp.isLocked()) {
                     MyApp.setLocked(false);
                     fab_lock.setImageDrawable(ContextCompat.getDrawable(this, R.drawable.ic_lock_open_black_24dp));
@@ -1666,6 +1693,7 @@ public class ActivityMain extends AppCompatActivity
                 break;
 
             case R.id.fab_right_side:
+                cancelPendingReviewPrompt();
                 if (savedTabSeqInt[viewPager.getCurrentItem()] == Constants.TABS.PLAYLIST) {
                     CreatePlaylistDialog();
                 } else {
@@ -1685,7 +1713,10 @@ public class ActivityMain extends AppCompatActivity
 
     @Override
     protected void onPause() {
+        isActivityResumed = false;
         MyApp.isAppVisible = false;
+        launchedFromNotificationDeepLink = false;
+        cancelPendingReviewPrompt();
         LocalBroadcastManager.getInstance(getApplicationContext()).unregisterReceiver(mReceiverForMiniPLayerUpdate);
         LocalBroadcastManager.getInstance(getApplicationContext()).unregisterReceiver(mReceiverForLibraryRefresh);
         super.onPause();
@@ -1720,6 +1751,7 @@ public class ActivityMain extends AppCompatActivity
             playerService = MyApp.getService();
         }
 
+        isActivityResumed = true;
         MyApp.isAppVisible = true;
         updateUI(false);
         LocalBroadcastManager.getInstance(getApplicationContext()).registerReceiver(mReceiverForMiniPLayerUpdate
@@ -1743,6 +1775,10 @@ public class ActivityMain extends AppCompatActivity
                 }
             }
         }
+
+        if (ReviewPromptManager.getInstance(this).consumeChildScreenVisited()) {
+            scheduleReviewPrompt(800L);
+        }
         //seekBar.setProgress(UtilityFun.getProgressPercentage(playerService.getCurrentTrackProgress(), playerService.getCurrentTrackDuration()));
         //startUpdateTask();
     }
@@ -1751,6 +1787,37 @@ public class ActivityMain extends AppCompatActivity
     protected void onRestart() {
         super.onRestart();
         updateUI(false);
+    }
+
+    private void scheduleReviewPrompt(long delayMs) {
+        cancelPendingReviewPrompt();
+        mHandler.postDelayed(pendingReviewRunnable, delayMs);
+    }
+
+    private void cancelPendingReviewPrompt() {
+        mHandler.removeCallbacks(pendingReviewRunnable);
+    }
+
+    private void attemptPendingReview() {
+        ReviewPromptManager.getInstance(this).tryLaunchPendingReview(this, this::buildReviewSafetyContext);
+    }
+
+    private ReviewPromptManager.ReviewSafetyContext buildReviewSafetyContext() {
+        DrawerLayout drawer = findViewById(R.id.drawer_layout);
+        boolean drawerOpen = drawer != null && drawer.isDrawerOpen(GravityCompat.START);
+        boolean libraryNonEmpty = !MusicLibrary.getInstance().getDataItemsForTracks().isEmpty();
+        return new ReviewPromptManager.ReviewSafetyContext(
+                isActivityResumed,
+                isFinishing(),
+                isDestroyed(),
+                MyApp.isAppVisible,
+                hasWindowFocus(),
+                libraryNonEmpty,
+                isSearchOpened,
+                drawerOpen,
+                MyApp.isLocked(),
+                launchedFromNotificationDeepLink
+        );
     }
 
     public void hideFab(boolean hide) {

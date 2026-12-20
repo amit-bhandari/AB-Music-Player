@@ -1177,8 +1177,10 @@ public class MainLibraryAdapter extends RecyclerView.Adapter<MainLibraryAdapter.
 
             case Constants.FRAGMENT_STATUS.ALBUM_FRAGMENT:
                 long album_id = filteredDataItems.get(position).album_id;
+                boolean firstAlbumTrack = true;
                 for (long id : MusicLibrary.getInstance().getSongListFromAlbumIdNew(album_id, sortOrder)) {
-                    playerService.addToQ(id, positionToAdd);
+                    playerService.addToQ(id, positionToAdd, firstAlbumTrack);
+                    firstAlbumTrack = false;
                 }
                 Snackbar.make(viewParent, toastString + filteredDataItems.get(position).title, Snackbar.LENGTH_SHORT).show();
 
@@ -1186,16 +1188,20 @@ public class MainLibraryAdapter extends RecyclerView.Adapter<MainLibraryAdapter.
 
             case Constants.FRAGMENT_STATUS.ARTIST_FRAGMENT:
                 long artist_id = filteredDataItems.get(position).artist_id;
+                boolean firstArtistTrack = true;
                 for (long id : MusicLibrary.getInstance().getSongListFromArtistIdNew(artist_id, sortOrder)) {
-                    playerService.addToQ(id, positionToAdd);
+                    playerService.addToQ(id, positionToAdd, firstArtistTrack);
+                    firstArtistTrack = false;
                 }
                 Snackbar.make(viewParent, toastString + filteredDataItems.get(position).title, Snackbar.LENGTH_SHORT).show();
                 break;
 
             case Constants.FRAGMENT_STATUS.GENRE_FRAGMENT:
                 long genre_id = filteredDataItems.get(position).id;
+                boolean firstGenreTrack = true;
                 for (long id : MusicLibrary.getInstance().getSongListFromGenreIdNew(genre_id, sortOrder)) {
-                    playerService.addToQ(id, positionToAdd);
+                    playerService.addToQ(id, positionToAdd, firstGenreTrack);
+                    firstGenreTrack = false;
                 }
                 Snackbar.make(viewParent, toastString + filteredDataItems.get(position).title, Snackbar.LENGTH_SHORT).show();
                 break;

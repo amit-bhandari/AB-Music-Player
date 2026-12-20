@@ -543,7 +543,7 @@ public class FolderLibraryAdapter extends RecyclerView.Adapter<FolderLibraryAdap
                     if (isFileExtensionValid(f)) {
                         long id = MusicLibrary.getInstance().getIdFromFilePath(f.getAbsolutePath());
                         if (id != -1L) {
-                            playerService.addToQ(id, positionToAdd);
+                            playerService.addToQ(id, positionToAdd, !addedAny);
                             addedAny = true;
                         }
                     }

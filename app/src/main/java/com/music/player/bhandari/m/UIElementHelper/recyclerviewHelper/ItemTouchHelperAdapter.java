@@ -53,4 +53,10 @@ public interface ItemTouchHelperAdapter {
      * @see RecyclerView.ViewHolder#getAdapterPosition()
      */
     void onItemDismiss(int position);
+
+    /**
+     * Called when an item drag-and-drop interaction finishes.
+     */
+    default void onDragFinished() {
+    }
 }
