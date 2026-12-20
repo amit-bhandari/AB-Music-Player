@@ -32,8 +32,6 @@ import com.music.player.bhandari.m.UIElementHelper.MyDialogBuilder;
 public class AppLaunchCountManager {
 
     private final static int DAYS_UNTIL_PROMPT = 1;//Min number of days
-    private final static int HOURS_UNTIL_INTER_AD = 24; //hours
-    private final static int HOURS_UNTIL_BANNER_ADS = 0;
     private final static int DAYS_UNTIL_RATE_ASK = 1;
 
     public static void app_launched(Context mContext) {
@@ -115,30 +113,10 @@ public class AppLaunchCountManager {
         editor.apply();
     }
 
-    public static long getNowPlayingLaunchCount() {
-        SharedPreferences prefs = MyApp.getContext().getSharedPreferences("apprater", 0);
-        if (prefs == null) {
-            return -1;
-        }
-        return prefs.getLong("launch_count_now_playing", -1);
-    }
-
-    public static boolean isEligibleForInterstialAd() {
-        SharedPreferences prefs = MyApp.getContext().getSharedPreferences("apprater", 0);
-        Long date_firstLaunch = prefs.getLong("date_firstlaunch", 0);
-        return date_firstLaunch != 0 && System.currentTimeMillis() >= date_firstLaunch + (HOURS_UNTIL_INTER_AD * 60 * 60 * 1000);
-    }
-
     public static boolean isEligibleForRatingAsk() {
         SharedPreferences prefs = MyApp.getContext().getSharedPreferences("apprater", 0);
         Long date_firstLaunch = prefs.getLong("date_firstlaunch", 0);
         return date_firstLaunch != 0 && System.currentTimeMillis() >= date_firstLaunch + (DAYS_UNTIL_RATE_ASK * 24 * 60 * 60 * 1000);
-    }
-
-    public static boolean isEligibleForBannerAds() {
-        SharedPreferences prefs = MyApp.getContext().getSharedPreferences("apprater", 0);
-        Long date_firstLaunch = prefs.getLong("date_firstlaunch", 0);
-        return date_firstLaunch != 0 && System.currentTimeMillis() >= date_firstLaunch + (HOURS_UNTIL_BANNER_ADS * 60 * 60 * 1000);
     }
 
 }

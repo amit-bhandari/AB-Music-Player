@@ -3,13 +3,9 @@ package com.music.player.bhandari.m.widget;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.ServiceConnection;
 import android.os.Build;
-import android.os.Handler;
-import android.os.IBinder;
 import android.util.Log;
 import android.widget.RemoteViews;
 
@@ -41,36 +37,10 @@ import static android.content.Intent.FLAG_ACTIVITY_NEW_TASK;
 public class WidgetReceiver extends AppWidgetProvider {
 
     String TAG = "Widget";
-    String action;
-    Context context;
-
-    private ServiceConnection playerServiceConnection = new ServiceConnection() {
-
-        @Override
-        public void onServiceConnected(ComponentName arg0, IBinder service) {
-            PlayerService.PlayerBinder playerBinder = (PlayerService.PlayerBinder) service;
-            PlayerService playerService = playerBinder.getService();
-            MyApp.setService(playerService);
-            context.startService(new Intent(context, PlayerService.class)
-                    .setAction(action));
-        }
-
-        @Override
-        public void onServiceDisconnected(ComponentName arg0) {
-
-        }
-    };
-
-    @Override
-    public void onDeleted(Context context, int[] appWidgetIds) {
-        super.onDeleted(context, appWidgetIds);
-    }
 
     @Override
     public void onReceive(final Context context, Intent intent) {
         Log.v(TAG, "Intent " + intent.getAction());
-        this.context = context;
-        action = intent.getAction();
 
         if (intent.getAction() == null) {
             //launch player

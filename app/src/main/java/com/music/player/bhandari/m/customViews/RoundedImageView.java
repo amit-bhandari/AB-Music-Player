@@ -96,8 +96,6 @@ public class RoundedImageView extends AppCompatImageView {
         }
 
         int w = getWidth();
-        @SuppressWarnings("unused")
-        int h = getHeight();
 
         Bitmap roundBitmap = getCroppedBitmap(bitmap, w);
         canvas.drawBitmap(roundBitmap, 0, 0, null);

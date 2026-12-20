@@ -55,30 +55,16 @@ public class ExpandableTextView extends TextView {
     @Override
     public void setText(CharSequence text, BufferType type) {
         originalText = text;
-        trimmedText = getTrimmedText(text);
+        trimmedText = getTrimmedText();
         bufferType = type;
         setText();
     }
 
-    private CharSequence getTrimmedText(CharSequence text) {
+    private CharSequence getTrimmedText() {
         if (originalText != null && originalText.length() > trimLength) {
             return new SpannableStringBuilder(originalText, 0, trimLength).append(ELLIPSIS);
         } else {
             return originalText;
         }
-    }
-
-    public CharSequence getOriginalText() {
-        return originalText;
-    }
-
-    public void setTrimLength(int trimLength) {
-        this.trimLength = trimLength;
-        trimmedText = getTrimmedText(originalText);
-        setText();
-    }
-
-    public int getTrimLength() {
-        return trimLength;
     }
 }
