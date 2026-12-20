@@ -12,7 +12,6 @@ import android.util.Log;
 import android.view.Gravity;
 import android.widget.Toast;
 
-import com.music.player.bhandari.m.DBHelper.DbHelperEqualizer;
 import com.music.player.bhandari.m.DBHelper.DbHelperListOfPlaylist;
 import com.music.player.bhandari.m.DBHelper.DbHelperUserMusicData;
 import com.music.player.bhandari.m.R;
@@ -66,7 +65,6 @@ public class PlaylistManager {
     private static DbHelperUserMusicData dbHelperUserMusicData;
     private static DbHelperListOfPlaylist dbHelperListOfPlaylist;
 
-    private static HashMap<String, Integer> trackCount;
     private static LinkedHashMap<String, Long> listOfPlaylists = new LinkedHashMap<>();   //cache playlist list to avoid unnecessary db calls
     private final ExecutorService populateExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService queueSaveExecutor = Executors.newSingleThreadExecutor();

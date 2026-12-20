@@ -171,10 +171,6 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
 
                 //build notification builder object
                 switch (type) {
-                    case "discount":
-                        discountNotif();
-                        break;
-
                     case "check_out_lyric":
                         Check_out_lyricNotif(map);
                         break;
@@ -217,10 +213,6 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
         }
 
         //helper methods to build specific notifications
-        private void discountNotif() {
-
-        }
-
         private void Check_out_lyricNotif(Map<String, String> map) {
 
             String trackTitle = map.get("trackname");

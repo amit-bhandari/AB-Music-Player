@@ -115,10 +115,6 @@ public class ArtistInfo implements Serializable, Parcelable {
     }
 
 
-    public void setOriginalArtist(String artist) {
-        originalArtist = artist;
-    }
-
     public String getOriginalArtist() {
         return originalArtist;
     }

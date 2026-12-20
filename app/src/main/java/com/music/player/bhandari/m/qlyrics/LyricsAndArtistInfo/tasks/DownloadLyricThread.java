@@ -31,14 +31,9 @@ import com.music.player.bhandari.m.model.TrackItem;
 import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics.AZLyrics;
 import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics.Bollywood;
 import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics.Genius;
-import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics.JLyric;
-import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics.Lololyrics;
 import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics.LyricWiki;
 import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics.Lyrics;
 import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics.LyricsMania;
-import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics.MetalArchives;
-import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics.PLyrics;
-import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics.UrbanLyrics;
 import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics.ViewLyrics;
 import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.offlineStorage.OfflineStorageLyrics;
 
@@ -78,13 +73,11 @@ public class DownloadLyricThread extends Thread {
 
     private static final ArrayList<String> providers = new ArrayList<>(Arrays.asList(mainProviders));
 
-    private final boolean positionAvailable;
     private Lyrics.Callback callback;
     private final TrackItem item;
     private final String[] params;
 
     public DownloadLyricThread(final Lyrics.Callback callback, boolean positionAvailable, TrackItem item, final String... params) {
-        this.positionAvailable = positionAvailable;
         this.callback = callback;
         this.item = item;
         this.params = params;
@@ -92,54 +85,6 @@ public class DownloadLyricThread extends Thread {
 
     public void setCallback(Lyrics.Callback callback) {
         this.callback = callback;
-    }
-
-    Lyrics download(String url, String artist, String title) {
-
-
-        Lyrics lyrics = new Lyrics(Lyrics.NO_RESULT);
-        for (String provider : providers) {
-            switch (provider) {
-                case "AZLyrics":
-                    lyrics = AZLyrics.fromURL(url, artist, title);
-                    break;
-                case "Bollywood":
-                    lyrics = Bollywood.fromURL(url, artist, title);
-                    break;
-                case "Genius":
-                    lyrics = Genius.fromURL(url, artist, title);
-                    break;
-                case "JLyric":
-                    lyrics = JLyric.fromURL(url, artist, title);
-                    break;
-                case "Lololyrics":
-                    lyrics = Lololyrics.fromURL(url, artist, title);
-                    break;
-                case "LyricsMania":
-                    lyrics = LyricsMania.fromURL(url, artist, title);
-                    break;
-                case "LyricWiki":
-                    lyrics = LyricWiki.fromURL(url, artist, title);
-                    break;
-                case "MetalArchives":
-                    lyrics = MetalArchives.fromURL(url, artist, title);
-                    break;
-                case "PLyrics":
-                    lyrics = PLyrics.fromURL(url, artist, title);
-                    break;
-                case "UrbanLyrics":
-                    lyrics = UrbanLyrics.fromURL(url, artist, title);
-                    break;
-                case "ViewLyrics":
-                    lyrics = ViewLyrics.fromURL(url, artist, title);
-                    break;
-            }
-            if (lyrics.isLRC() && !positionAvailable)
-                continue;
-            if (lyrics.getFlag() == Lyrics.POSITIVE_RESULT)
-                return lyrics;
-        }
-        return new Lyrics(Lyrics.NO_RESULT);
     }
 
     Lyrics download(String artist, String title) {
@@ -157,26 +102,11 @@ public class DownloadLyricThread extends Thread {
                 case "Genius":
                     lyrics = Genius.fromMetaData(artist, title);
                     break;
-                case "JLyric":
-                    lyrics = JLyric.fromMetaData(artist, title);
-                    break;
-                case "Lololyrics":
-                    lyrics = Lololyrics.fromMetaData(artist, title);
-                    break;
                 case "LyricsMania":
                     lyrics = LyricsMania.fromMetaData(artist, title);
                     break;
                 case "LyricWiki":
                     lyrics = LyricWiki.fromMetaData(artist, title);
-                    break;
-                case "MetalArchives":
-                    lyrics = MetalArchives.fromMetaData(artist, title);
-                    break;
-                case "PLyrics":
-                    lyrics = PLyrics.fromMetaData(artist, title);
-                    break;
-                case "UrbanLyrics":
-                    lyrics = UrbanLyrics.fromMetaData(artist, title);
                     break;
                 case "ViewLyrics":
                     try {
@@ -186,8 +116,6 @@ public class DownloadLyricThread extends Thread {
                     }
                     break;
             }
-            if (lyrics.isLRC() && !positionAvailable)
-                continue;
             if (lyrics.getFlag() == Lyrics.POSITIVE_RESULT)
                 return lyrics;
         }
@@ -195,23 +123,20 @@ public class DownloadLyricThread extends Thread {
     }
 
     private void threadMsg(Lyrics lyrics) {
-        if (lyrics != null) {
-
-            //put lyrics in db
-            if (item != null && lyrics.getFlag() == Lyrics.POSITIVE_RESULT) {
-                Log.v(Constants.L_TAG, lyrics.getOriginalArtist());
-                // Log.v(Constants.L_TAG,lyrics.getSource()+" ");
-                Log.v(Constants.L_TAG, lyrics.isLRC() + " lrc");
-                // Log.v(Constants.L_TAG,lyrics.getText() );
-                OfflineStorageLyrics.putLyricsInDB(lyrics, item);
-            }
-
-            Message msgObj = handler.obtainMessage();
-            Bundle b = new Bundle();
-            b.putSerializable("lyrics", lyrics);
-            msgObj.setData(b);
-            handler.sendMessage(msgObj);
+        //put lyrics in db
+        if (item != null && lyrics.getFlag() == Lyrics.POSITIVE_RESULT) {
+            Log.v(Constants.L_TAG, lyrics.getOriginalArtist());
+            // Log.v(Constants.L_TAG,lyrics.getSource()+" ");
+            Log.v(Constants.L_TAG, lyrics.isLRC() + " lrc");
+            // Log.v(Constants.L_TAG,lyrics.getText() );
+            OfflineStorageLyrics.putLyricsInDB(lyrics, item);
         }
+
+        Message msgObj = handler.obtainMessage();
+        Bundle b = new Bundle();
+        b.putSerializable("lyrics", lyrics);
+        msgObj.setData(b);
+        handler.sendMessage(msgObj);
     }
 
     // Define the Handler that receives messages from the thread and update the progress
@@ -229,26 +154,12 @@ public class DownloadLyricThread extends Thread {
     public void run() {
         Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
 
-        Lyrics lyrics;
-        String artist = null;
-        String title = null;
-        String url = null;
-        switch (params.length) {
-            case 3: // URL + tags
-                artist = params[1];
-                title = params[2];
-            case 1: // URL
-                url = params[0];
-                lyrics = download(url, artist, title);
-                break;
-            default: // just tags
-                artist = params[0];
-                title = params[1];
-                lyrics = download(params[0], params[1]);
-        }
+        String artist = params[0];
+        String title = params[1];
+        Lyrics lyrics = download(artist, title);
         if (lyrics.getFlag() != Lyrics.POSITIVE_RESULT) {
             String[] correction = correctTags(artist, title);
-            if (!(correction[0].equals(artist) && correction[1].equals(title)) || url != null) {
+            if (!(correction[0].equals(artist) && correction[1].equals(title))) {
                 lyrics = download(correction[0], correction[1]);
                 lyrics.setOriginalArtist(artist);
                 lyrics.setOriginalTitle(title);

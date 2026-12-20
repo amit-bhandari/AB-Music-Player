@@ -16,20 +16,14 @@
 
 package com.music.player.bhandari.m.ringtoneCutter.soundfile;
 
-import android.media.AudioFormat;
-import android.media.AudioRecord;
 import android.media.MediaCodec;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
-import android.media.MediaRecorder;
 import android.os.Build;
-import android.os.Environment;
 import android.util.Log;
 
-import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileOutputStream;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -59,8 +53,6 @@ public class SoundFile {
     // Member variables for hack (making it work with old version, until app just uses the samples).
     private int mNumFrames;
     private int[] mFrameGains;
-    private int[] mFrameLens;
-    private int[] mFrameOffsets;
 
     // Progress listener interface.
     public interface ProgressListener {
@@ -87,16 +79,6 @@ public class SoundFile {
         return new String[]{"mp3", "wav", "3gpp", "3gp", "amr", "aac", "m4a", "ogg"};
     }
 
-    public static boolean isFilenameSupported(String filename) {
-        String[] extensions = getSupportedExtensions();
-        for (int i = 0; i < extensions.length; i++) {
-            if (filename.endsWith("." + extensions[i])) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     // Create and return a SoundFile object using the file fileName.
     public static SoundFile create(String fileName,
                                    ProgressListener progressListener)
@@ -121,24 +103,8 @@ public class SoundFile {
         return soundFile;
     }
 
-    // Create and return a SoundFile object by recording a mono audio stream.
-    public static SoundFile record(ProgressListener progressListener) {
-        if (progressListener == null) {
-            // must have a progessListener to stop the recording.
-            return null;
-        }
-        SoundFile soundFile = new SoundFile();
-        soundFile.setProgressListener(progressListener);
-        soundFile.RecordAudio();
-        return soundFile;
-    }
-
     public String getFiletype() {
         return mFileType;
-    }
-
-    public int getFileSizeBytes() {
-        return mFileSize;
     }
 
     public int getAvgBitrateKbps() {
@@ -370,12 +336,8 @@ public class SoundFile {
             mNumFrames++;
         }
         mFrameGains = new int[mNumFrames];
-        mFrameLens = new int[mNumFrames];
-        mFrameOffsets = new int[mNumFrames];
         int j;
         int gain, value;
-        int frameLens = (int) ((1000 * mAvgBitRate / 8) *
-                ((float) getSamplesPerFrame() / mSampleRate));
         for (i = 0; i < mNumFrames; i++) {
             gain = -1;
             for (j = 0; j < getSamplesPerFrame(); j++) {
@@ -386,104 +348,6 @@ public class SoundFile {
                     }
                 }
                 value /= mChannels;
-                if (gain < value) {
-                    gain = value;
-                }
-            }
-            mFrameGains[i] = (int) Math.sqrt(gain);  // here gain = sqrt(max value of 1st channel)...
-            mFrameLens[i] = frameLens;  // totally not accurate...
-            mFrameOffsets[i] = (int) (i * (1000 * mAvgBitRate / 8) *  //  = i * frameLens
-                    ((float) getSamplesPerFrame() / mSampleRate));
-        }
-        mDecodedSamples.rewind();
-        // DumpSamples();  // Uncomment this line to dump the samples in a TSV file.
-    }
-
-    private void RecordAudio() {
-        if (mProgressListener == null) {
-            // A progress listener is mandatory here, as it will let us know when to stop recording.
-            return;
-        }
-        mInputFile = null;
-        mFileType = "raw";
-        mFileSize = 0;
-        mSampleRate = 44100;
-        mChannels = 1;  // record mono audio.
-        short[] buffer = new short[1024];  // buffer contains 1 mono frame of 1024 16 bits samples
-        int minBufferSize = AudioRecord.getMinBufferSize(
-                mSampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
-        // make sure minBufferSize can contain at least 1 second of audio (16 bits sample).
-        if (minBufferSize < mSampleRate * 2) {
-            minBufferSize = mSampleRate * 2;
-        }
-        AudioRecord audioRecord = new AudioRecord(
-                MediaRecorder.AudioSource.DEFAULT,
-                mSampleRate,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,
-                minBufferSize
-        );
-
-        // Allocate memory for 20 seconds first. Reallocate later if more is needed.
-        mDecodedBytes = ByteBuffer.allocate(20 * mSampleRate * 2);
-        mDecodedBytes.order(ByteOrder.LITTLE_ENDIAN);
-        mDecodedSamples = mDecodedBytes.asShortBuffer();
-        audioRecord.startRecording();
-        while (true) {
-            // check if mDecodedSamples can contain 1024 additional samples.
-            if (mDecodedSamples.remaining() < 1024) {
-                // Try to allocate memory for 10 additional seconds.
-                int newCapacity = mDecodedBytes.capacity() + 10 * mSampleRate * 2;
-                ByteBuffer newDecodedBytes = null;
-                try {
-                    newDecodedBytes = ByteBuffer.allocate(newCapacity);
-                } catch (OutOfMemoryError oome) {
-                    break;
-                }
-                int position = mDecodedSamples.position();
-                mDecodedBytes.rewind();
-                newDecodedBytes.put(mDecodedBytes);
-                mDecodedBytes = newDecodedBytes;
-                mDecodedBytes.order(ByteOrder.LITTLE_ENDIAN);
-                mDecodedBytes.rewind();
-                mDecodedSamples = mDecodedBytes.asShortBuffer();
-                mDecodedSamples.position(position);
-            }
-            // TODO(nfaralli): maybe use the read method that takes a direct ByteBuffer argument.
-            audioRecord.read(buffer, 0, buffer.length);
-            mDecodedSamples.put(buffer);
-            // Let the progress listener know how many seconds have been recorded.
-            // The returned value tells us if we should keep recording or stop.
-            if (!mProgressListener.reportProgress(
-                    (float) (mDecodedSamples.position()) / mSampleRate)) {
-                break;
-            }
-        }
-        audioRecord.stop();
-        audioRecord.release();
-        mNumSamples = mDecodedSamples.position();
-        mDecodedSamples.rewind();
-        mDecodedBytes.rewind();
-        mAvgBitRate = mSampleRate * 16 / 1000;
-
-        // Temporary hack to make it work with the old version.
-        mNumFrames = mNumSamples / getSamplesPerFrame();
-        if (mNumSamples % getSamplesPerFrame() != 0) {
-            mNumFrames++;
-        }
-        mFrameGains = new int[mNumFrames];
-        mFrameLens = null;  // not needed for recorded audio
-        mFrameOffsets = null;  // not needed for recorded audio
-        int i, j;
-        int gain, value;
-        for (i = 0; i < mNumFrames; i++) {
-            gain = -1;
-            for (j = 0; j < getSamplesPerFrame(); j++) {
-                if (mDecodedSamples.remaining() > 0) {
-                    value = java.lang.Math.abs(mDecodedSamples.get());
-                } else {
-                    value = 0;
-                }
                 if (gain < value) {
                     gain = value;
                 }
@@ -720,64 +584,6 @@ public class SoundFile {
             outputStream.write(buffer, 0, numBytesLeft);
         }
         outputStream.close();
-    }
-
-    // Debugging method dumping all the samples in mDecodedSamples in a TSV file.
-    // Each row describes one sample and has the following format:
-    // "<presentation time in seconds>\t<channel 1>\t...\t<channel N>\n"
-    // File will be written on the SDCard under media/audio/debug/
-    // If fileName is null or empty, then the default file name (samples.tsv) is used.
-    private void DumpSamples(String fileName) {
-        String externalRootDir = Environment.getExternalStorageDirectory().getPath();
-        if (!externalRootDir.endsWith("/")) {
-            externalRootDir += "/";
-        }
-        String parentDir = externalRootDir + "media/audio/debug/";
-        // Create the parent directory
-        File parentDirFile = new File(parentDir);
-        parentDirFile.mkdirs();
-        // If we can't write to that special path, try just writing directly to the SDCard.
-        if (!parentDirFile.isDirectory()) {
-            parentDir = externalRootDir;
-        }
-        if (fileName == null || fileName.isEmpty()) {
-            fileName = "samples.tsv";
-        }
-        File outFile = new File(parentDir + fileName);
-
-        // Start dumping the samples.
-        BufferedWriter writer = null;
-        float presentationTime = 0;
-        mDecodedSamples.rewind();
-        String row;
-        try {
-            writer = new BufferedWriter(new FileWriter(outFile));
-            for (int sampleIndex = 0; sampleIndex < mNumSamples; sampleIndex++) {
-                presentationTime = (float) (sampleIndex) / mSampleRate;
-                row = Float.toString(presentationTime);
-                for (int channelIndex = 0; channelIndex < mChannels; channelIndex++) {
-                    row += "\t" + mDecodedSamples.get();
-                }
-                row += "\n";
-                writer.write(row);
-            }
-        } catch (IOException e) {
-            Log.w("Ringdroid", "Failed to create the sample TSV file.");
-            Log.w("Ringdroid", getStackTrace(e));
-        }
-        // We are done here. Close the file and rewind the buffer.
-        try {
-            writer.close();
-        } catch (Exception e) {
-            Log.w("Ringdroid", "Failed to close sample TSV file.");
-            Log.w("Ringdroid", getStackTrace(e));
-        }
-        mDecodedSamples.rewind();
-    }
-
-    // Helper method (samples will be dumped in media/audio/debug/samples.tsv).
-    private void DumpSamples() {
-        DumpSamples(null);
     }
 
     // Return the stack trace of a given exception.

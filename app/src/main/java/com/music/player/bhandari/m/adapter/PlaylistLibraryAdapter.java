@@ -474,10 +474,6 @@ public class PlaylistLibraryAdapter extends RecyclerView.Adapter<RecyclerView.Vi
         // toastString is to identify which string to disokay as toast
         String toastString = (positionToAdd == Constants.ADD_TO_Q.AT_LAST ? context.getString(R.string.added_to_q)
                 : context.getString(R.string.playing_next));
-        //when adding to playing next, order of songs should be desc
-        //and asc for adding at last
-        //this is how the function in player service is writte, deal with it
-        int sortOrder = (positionToAdd == Constants.ADD_TO_Q.AT_LAST ? Constants.SORT_ORDER.ASC : Constants.SORT_ORDER.DESC);
 
         ArrayList<dataItem> temp = PlaylistManager.getInstance(context).GetPlaylist(selectedPlaylistName);
         ArrayList<Long> trackList = new ArrayList<>();

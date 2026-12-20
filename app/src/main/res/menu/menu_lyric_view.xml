@@ -18,11 +18,6 @@
         android:title="@string/action_share" />
 
     <item
-        android:id="@+id/action_reward_points"
-        android:title="@string/title_reward_points"
-        app:showAsAction="never" />
-
-    <item
         android:id="@+id/action_wrong_lyrics"
         android:title="@string/action_wrong_lyrics"
         app:showAsAction="never" />

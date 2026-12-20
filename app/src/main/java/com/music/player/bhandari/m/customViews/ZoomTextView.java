@@ -58,15 +58,6 @@ public class ZoomTextView extends TextView {
 
     }
 
-    /***
-     * @param zoomLimit
-     * Default value is 3, 3 means text can zoom 3 times the default size
-     */
-
-    public void setZoomLimit(float zoomLimit) {
-        this.zoomLimit = zoomLimit;
-    }
-
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);

@@ -45,10 +45,6 @@ public class DbHelperUserMusicData extends SQLiteOpenHelper {
 
     public static final String TABLE_NAME = "user_music_data";
 
-    private static final String TABLE_CREATE = "CREATE TABLE IF NOT EXISTS "
-            + TABLE_NAME + " (" + KEY_TITLE + " TEXT, " + KEY_COUNT + " INTEGER, " + KEY_COUNT + " INTEGER, " + KEY_TIME_STAMP + " INTEGER, "
-            + KEY_LAST_PLAYING_QUEUE + " INTEGER, " + KEY_FAV + " INTEGER);";
-
     //TABLE CREATE with song id
     private static final String TABLE_CREATE_NEW = "CREATE TABLE IF NOT EXISTS "
             + TABLE_NAME + " (" + KEY_TITLE + " TEXT, " + KEY_ID + " INTEGER, " + KEY_COUNT + " INTEGER, " + KEY_TIME_STAMP + " INTEGER, "

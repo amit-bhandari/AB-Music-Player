@@ -23,17 +23,14 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
-import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.annotations.Reflection;
 import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.Net;
 
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.util.ArrayList;
 
-@Reflection
 public class Bollywood {
 
-    @Reflection
     public static final String domain = "api.quicklyric.be/bollywood/";
 
     public static ArrayList<Lyrics> search(String query) {
@@ -68,7 +65,6 @@ public class Bollywood {
         return results;
     }
 
-    @Reflection
     public static Lyrics fromMetaData(String artist, String title) {
         ArrayList<Lyrics> searchResults = search(artist + " " + title);
         for (Lyrics result : searchResults) {
@@ -77,12 +73,6 @@ public class Bollywood {
                 return fromAPI(result.getURL(), artist, result.getTrack());
         }
         return new Lyrics(Lyrics.NO_RESULT);
-    }
-
-    // TODO handle urls
-    @Reflection
-    public static Lyrics fromURL(String url, String artist, String title) {
-        return fromAPI(url, artist, title);
     }
 
     public static Lyrics fromAPI(String url, String artist, String title) {

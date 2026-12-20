@@ -23,7 +23,6 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.recyclerview.widget.RecyclerView;
 
 import android.util.Log;
-import android.util.SparseBooleanArray;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.MenuInflater;
@@ -70,7 +69,6 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.Iterator;
-import java.util.List;
 import java.util.Set;
 import java.util.concurrent.Executors;
 
@@ -107,7 +105,6 @@ public class MainLibraryAdapter extends RecyclerView.Adapter<MainLibraryAdapter.
     private ArrayList<dataItem> dataItems = new ArrayList<>();
     private ArrayList<dataItem> filteredDataItems = new ArrayList<>();
 
-    private int mItemHeight;
     private long mLastClickTime;
 
     private Drawable batmanDrawable;
@@ -128,7 +125,6 @@ public class MainLibraryAdapter extends RecyclerView.Adapter<MainLibraryAdapter.
         }
     }
 
-    private SparseBooleanArray selectedItems;
     private final Object artistQueueLock = new Object();
     private ArrayDeque<ArtistFetchRequest> pendingArtistQueue;
     private Set<String> queuedArtists;
@@ -141,7 +137,6 @@ public class MainLibraryAdapter extends RecyclerView.Adapter<MainLibraryAdapter.
 
     public MainLibraryAdapter(final FragmentLibrary fl, final Context context, ArrayList<dataItem> data) {
         this.context = context;
-        selectedItems = new SparseBooleanArray();
         inflater = LayoutInflater.from(context);
         this.fl = fl;
         this.dataItems = data;
@@ -410,8 +405,6 @@ public class MainLibraryAdapter extends RecyclerView.Adapter<MainLibraryAdapter.
                 }
                 break;
         }
-
-        holder.itemView.setActivated(selectedItems.get(position, false));
     }
 
     private void enqueueArtistImageFetch(final String artistName, final long artistId) {
@@ -1232,45 +1225,11 @@ public class MainLibraryAdapter extends RecyclerView.Adapter<MainLibraryAdapter.
         }
     }
 
-    public int getHeight() {
-        return mItemHeight;
-    }
-
     @NonNull
     @Override
     public String getSectionName(int position) {
         String title = filteredDataItems.get(position).title;
         return (title == null || title.isEmpty()) ? "" : title.substring(0, 1).toUpperCase();
-    }
-
-    //action mode related methods
-    //methods for item selection
-    public void toggleSelection(int pos) {
-
-        if (selectedItems.get(pos, false)) {
-            selectedItems.delete(pos);
-        } else {
-            selectedItems.put(pos, true);
-        }
-        notifyItemChanged(pos);
-    }
-
-    public void clearSelections() {
-        selectedItems.clear();
-        notifyDataSetChanged();
-    }
-
-    public int getSelectedItemCount() {
-        return selectedItems.size();
-    }
-
-    public List<Integer> getSelectedItems() {
-        List<Integer> items =
-                new ArrayList<Integer>(selectedItems.size());
-        for (int i = 0; i < selectedItems.size(); i++) {
-            items.add(selectedItems.keyAt(i));
-        }
-        return items;
     }
 
     @Override
