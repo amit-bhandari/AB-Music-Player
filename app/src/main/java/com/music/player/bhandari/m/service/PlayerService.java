@@ -81,7 +81,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Random;
 import java.util.concurrent.Executors;
 
@@ -166,10 +165,8 @@ public class PlayerService extends Service implements
         InitializeIntents();
         InitializeReceiver();
 
-        if (Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
-            //bluetooth button control and lock screen albumName art
-            InitializeMediaSession();
-        }
+        //bluetooth button control and lock screen albumName art
+        InitializeMediaSession();
 
         mNotificationManager =
                 (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
@@ -363,16 +360,14 @@ public class PlayerService extends Service implements
                             mediaPlayer.pause();
                             setStatus(PAUSED);
                             saveCurrentSongState(false);
-                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
-                                PlaybackStateCompat state = new PlaybackStateCompat.Builder()
-                                        .setActions(
-                                                PlaybackStateCompat.ACTION_PLAY | PlaybackStateCompat.ACTION_PLAY_PAUSE |
-                                                        PlaybackStateCompat.ACTION_PLAY_FROM_MEDIA_ID | PlaybackStateCompat.ACTION_PAUSE |
-                                                        PlaybackStateCompat.ACTION_SKIP_TO_NEXT | PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS)
-                                        .setState(PlaybackStateCompat.STATE_PAUSED, 0, 1)
-                                        .build();
-                                mMediaSession.setPlaybackState(state);
-                            }
+                            PlaybackStateCompat state = new PlaybackStateCompat.Builder()
+                                    .setActions(
+                                            PlaybackStateCompat.ACTION_PLAY | PlaybackStateCompat.ACTION_PLAY_PAUSE |
+                                                    PlaybackStateCompat.ACTION_PLAY_FROM_MEDIA_ID | PlaybackStateCompat.ACTION_PAUSE |
+                                                    PlaybackStateCompat.ACTION_SKIP_TO_NEXT | PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS)
+                                    .setState(PlaybackStateCompat.STATE_PAUSED, 0, 1)
+                                    .build();
+                            mMediaSession.setPlaybackState(state);
                         }
                         // even if music is stopped because of focus loss, don't allow to resume playback after clicking close button
                         musicPuasedBecauseOfFocusLoss = false;
@@ -515,11 +510,6 @@ public class PlayerService extends Service implements
             pendingIntent = PendingIntent.getActivity(this, 0,
                     notificationIntent, PendingIntent.FLAG_MUTABLE);
         }
-
-        Intent favIntent = new Intent(this, PlayerService.class);
-        favIntent.setAction(Constants.ACTION.FAV_ACTION);
-        PendingIntent pfavintent = PendingIntent.getService(this, 0,
-                favIntent, PendingIntent.FLAG_MUTABLE);
 
         Intent previousIntent = new Intent(this, PlayerService.class);
         previousIntent.setAction(Constants.ACTION.PREV_ACTION);
@@ -863,13 +853,7 @@ public class PlayerService extends Service implements
                         .setDeleteIntent(pSwipeToDismiss)
                         .setAutoCancel(false);
 
-                //posting notification fails for huawei devices in case of mediastyle notification
-                boolean isHuawei = (Build.VERSION.SDK_INT == Build.VERSION_CODES.LOLLIPOP_MR1
-                        || Build.VERSION.SDK_INT == Build.VERSION_CODES.LOLLIPOP)
-                        && Build.MANUFACTURER.toLowerCase(Locale.getDefault()).contains("huawei");
-                if (!isHuawei) {
-                    builder.setStyle(mediaStyle);
-                }
+                builder.setStyle(mediaStyle);
 
                 if (b != null) {
                     builder.setLargeIcon(b);
@@ -889,9 +873,7 @@ public class PlayerService extends Service implements
 
                 builder.addAction(new NotificationCompat.Action(R.drawable.ic_close_white_24dp, "Close", pdismissIntent));
 
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
-                }
+                builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
 
                 builder.setPriority(Notification.PRIORITY_MAX);
 
@@ -981,16 +963,6 @@ public class PlayerService extends Service implements
             trackList.remove(position);
         } catch (ArrayIndexOutOfBoundsException ignored) {
 
-        }
-    }
-
-    public void removeTrack(Integer _id) {
-        if (trackList.contains(_id)) {
-            int position = trackList.indexOf(_id);
-            if (currentTrackPosition > position) {
-                currentTrackPosition--;
-            }
-            trackList.remove(_id);
         }
     }
 
@@ -1207,7 +1179,7 @@ public class PlayerService extends Service implements
         }
         currentTrackPosition = pos;
         setStatus(PLAYING);
-        if (currentTrack != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
+        if (currentTrack != null) {
             setSessionState();
             setMediaSessionMetadata(true);
         }
@@ -1218,17 +1190,14 @@ public class PlayerService extends Service implements
 
     private void setSessionState() {
         //set state play
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
-
-            if (status == PLAYING) {
-                stateBuilder.setState(PlaybackStateCompat.STATE_PLAYING, getCurrentTrackProgress(), 1);
-            } else if (status == PAUSED) {
-                stateBuilder.setState(PlaybackStateCompat.STATE_PAUSED, getCurrentTrackProgress(), 1);
-            } else {
-                stateBuilder.setState(PlaybackStateCompat.STATE_STOPPED, 0, 1);
-            }
-            mMediaSession.setPlaybackState(stateBuilder.build());
+        if (status == PLAYING) {
+            stateBuilder.setState(PlaybackStateCompat.STATE_PLAYING, getCurrentTrackProgress(), 1);
+        } else if (status == PAUSED) {
+            stateBuilder.setState(PlaybackStateCompat.STATE_PAUSED, getCurrentTrackProgress(), 1);
+        } else {
+            stateBuilder.setState(PlaybackStateCompat.STATE_STOPPED, 0, 1);
         }
+        mMediaSession.setPlaybackState(stateBuilder.build());
     }
 
     public void playAtPosition(int position) {
@@ -1536,12 +1505,10 @@ public class PlayerService extends Service implements
         mediaPlayer.stop();
         mediaPlayer.reset();
         mediaPlayer.release();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            setStatus(STOPPED);
-            setSessionState();
-            mMediaSession.setActive(false);
-            mMediaSession.release();
-        }
+        setStatus(STOPPED);
+        setSessionState();
+        mMediaSession.setActive(false);
+        mMediaSession.release();
         shakeDetector.stop();
         this.unregisterReceiver(mReceiverHeadset);
         TelephonyManager mgr = (TelephonyManager) getSystemService(TELEPHONY_SERVICE);

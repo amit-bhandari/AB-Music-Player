@@ -41,18 +41,16 @@ public class DbHelperListOfPlaylist extends SQLiteOpenHelper {
     public void onCreate(SQLiteDatabase db) {
         db.execSQL(TABLE_CREATE);
         //populate playlist list with system playlist
-        if (TABLE_NAME.equals(Constants.SYSTEM_PLAYLISTS.PLAYLIST_LIST)) {
-            Cursor cursor = db.query(Constants.SYSTEM_PLAYLISTS.PLAYLIST_LIST, null, null, null, null, null, null);
-            // if playlists list is empty
-            if (cursor.getCount() == 0) {
-                for (String playlistName : Constants.SYSTEM_PLAYLISTS.listOfSystemPlaylist) {
-                    ContentValues c = new ContentValues();
-                    c.put(DbHelperListOfPlaylist.KEY_TITLE, playlistName);
-                    db.insert(Constants.SYSTEM_PLAYLISTS.PLAYLIST_LIST, null, c);
-                }
+        Cursor cursor = db.query(Constants.SYSTEM_PLAYLISTS.PLAYLIST_LIST, null, null, null, null, null, null);
+        // if playlists list is empty
+        if (cursor.getCount() == 0) {
+            for (String playlistName : Constants.SYSTEM_PLAYLISTS.listOfSystemPlaylist) {
+                ContentValues c = new ContentValues();
+                c.put(DbHelperListOfPlaylist.KEY_TITLE, playlistName);
+                db.insert(Constants.SYSTEM_PLAYLISTS.PLAYLIST_LIST, null, c);
             }
-            cursor.close();
         }
+        cursor.close();
     }
 
     @Override
