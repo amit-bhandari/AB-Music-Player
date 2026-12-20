@@ -374,16 +374,17 @@ public class MusicLibrary {
             }
             if (cursor != null && cursor.getCount() > 0) {
                 while (cursor.moveToNext()) {
-                    ArrayList<Long> songList = getSongListFromGenreIdNew(cursor.getLong(INDEX_FOR_GENRE_CURSOR._ID)
-                            , Constants.SORT_ORDER.ASC);
-                    if (songList == null || songList.size() == 0)
+                    long genreId = cursor.getLong(INDEX_FOR_GENRE_CURSOR._ID);
+                    int[] stats = getGenreStats(genreId);
+                    if (stats[0] == 0)
                         continue;
 
                     String genre_name = cursor.getString(cursor.getColumnIndex(MediaStore.Audio.Genres.NAME));
                     if (genre_name == null) continue;
-                    dataItemsForGenres.add(new dataItem(cursor.getLong(cursor.getColumnIndex(MediaStore.Audio.Genres._ID))
+                    dataItemsForGenres.add(dataItem.forGenre(genreId
                             , genre_name
-                            , 0)
+                            , stats[0]
+                            , stats[1])
                     );
                 }
                 cursor.close();
@@ -391,6 +392,34 @@ public class MusicLibrary {
             libraryLoadCounter = atomicInt.incrementAndGet();
         });
 
+    }
+
+    private int[] getGenreStats(long genreId) {
+        int trackCount = 0;
+        java.util.HashSet<Long> artistIds = new java.util.HashSet<>();
+        Uri uri = MediaStore.Audio.Genres.Members.getContentUri("external", genreId);
+        String[] projection = new String[]{
+                MediaStore.Audio.Media.DURATION,
+                MediaStore.Audio.Media.ARTIST_ID
+        };
+        Cursor cursor = null;
+        try {
+            cursor = cr.query(uri, projection, null, null, null);
+            if (cursor != null) {
+                while (cursor.moveToNext()) {
+                    if (cursor.getInt(0) > SHORT_CLIPS_TIME_IN_MS) {
+                        trackCount++;
+                        artistIds.add(cursor.getLong(1));
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
+        return new int[]{trackCount, artistIds.size()};
     }
 
     public dataItem updateTrackNew(long id, String... param) {

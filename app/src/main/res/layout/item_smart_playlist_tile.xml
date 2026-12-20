@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/libraryItem"
+    android:layout_width="match_parent"
+    android:layout_height="78dp"
+    android:clickable="true"
+    android:focusable="true"
+    android:paddingStart="8dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="2dp"
+    android:paddingBottom="8dp">
+
+    <FrameLayout
+        android:id="@+id/smartIconBadge"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:layout_alignParentStart="true"
+        android:layout_centerVertical="true"
+        android:background="@drawable/bg_smart_tile_icon_badge">
+
+        <ImageView
+            android:id="@+id/smartIcon"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_gravity="center"
+            tools:ignore="ContentDescription" />
+
+    </FrameLayout>
+
+    <ImageButton
+        android:id="@+id/menuPopup"
+        android:layout_width="22dp"
+        android:layout_height="34dp"
+        android:layout_alignParentEnd="true"
+        android:layout_centerVertical="true"
+        android:alpha="0.85"
+        android:background="?android:selectableItemBackgroundBorderless"
+        android:padding="2dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_more_vert_black_24dp"
+        tools:ignore="ContentDescription" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_centerVertical="true"
+        android:layout_marginStart="7dp"
+        android:layout_marginEnd="0dp"
+        android:layout_toStartOf="@id/menuPopup"
+        android:layout_toEndOf="@id/smartIconBadge"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/header"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:lineSpacingMultiplier="0.95"
+            android:maxLines="2"
+            android:textColor="@color/colorwhite"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/secondaryHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="#CCFFFFFF"
+            android:textSize="11sp" />
+
+    </LinearLayout>
+
+</RelativeLayout>
