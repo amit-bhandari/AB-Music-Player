@@ -1098,8 +1098,6 @@ public class ActivitySettings extends AppCompatActivity {
                                 break;
                         }
 
-                        MyApp.getPref().edit().putBoolean(getString(R.string.pref_font_already_logged), false).apply();
-
                         String path = TypeFaceHelper.getTypeFacePath();
                         if (path != null) {
                             ViewPump.init(ViewPump.builder()
@@ -1121,7 +1119,6 @@ public class ActivitySettings extends AppCompatActivity {
         private void restartSettingsActivity() {
             Intent intent = getActivity().getIntent();
             intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-            intent.putExtra("ad", false);
             getActivity().finish();
             startActivity(intent);
         }

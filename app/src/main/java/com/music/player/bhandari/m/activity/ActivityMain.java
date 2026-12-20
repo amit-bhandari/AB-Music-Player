@@ -11,7 +11,6 @@ import android.content.IntentFilter;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
-import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -25,7 +24,6 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.Menu;
-import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.View;
@@ -46,7 +44,6 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.ActionBarDrawerToggle;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.appcompat.view.ActionMode;
 import androidx.appcompat.widget.PopupMenu;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.app.ActivityCompat;
@@ -66,19 +63,10 @@ import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.load.resource.drawable.GlideDrawable;
 import com.bumptech.glide.request.RequestListener;
-import com.bumptech.glide.request.animation.GlideAnimation;
-import com.bumptech.glide.request.target.SimpleTarget;
 import com.bumptech.glide.request.target.Target;
 import com.bumptech.glide.signature.StringSignature;
 import com.getkeepsafe.taptargetview.TapTarget;
 import com.getkeepsafe.taptargetview.TapTargetView;
-import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
-import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
-import com.google.android.gms.common.ConnectionResult;
-import com.google.android.gms.common.api.CommonStatusCodes;
-import com.google.android.gms.common.api.GoogleApiClient;
-import com.google.android.gms.common.api.ResultCallback;
-import com.google.android.gms.common.api.Status;
 import com.google.android.material.appbar.AppBarLayout;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.android.material.internal.NavigationMenuView;
@@ -91,14 +79,12 @@ import com.music.player.bhandari.m.R;
 import com.music.player.bhandari.m.UIElementHelper.ColorHelper;
 import com.music.player.bhandari.m.UIElementHelper.MyDialogBuilder;
 import com.music.player.bhandari.m.UIElementHelper.TypeFaceHelper;
-import com.music.player.bhandari.m.customViews.RoundedImageView;
 import com.music.player.bhandari.m.equalizer.EqualizerHelper;
 import com.music.player.bhandari.m.model.Constants;
 import com.music.player.bhandari.m.model.MusicLibrary;
 import com.music.player.bhandari.m.model.PlaylistManager;
 import com.music.player.bhandari.m.service.PlayerService;
 import com.music.player.bhandari.m.utils.AppLaunchCountManager;
-import com.music.player.bhandari.m.utils.SignUp;
 import com.music.player.bhandari.m.utils.UtilityFun;
 
 import java.io.File;
@@ -127,18 +113,13 @@ import io.github.inflationx.viewpump.ViewPumpContextWrapper;
  */
 
 public class ActivityMain extends AppCompatActivity
-        implements ActionMode.Callback, NavigationView.OnNavigationItemSelectedListener, View.OnClickListener
-        , PopupMenu.OnMenuItemClickListener, GoogleApiClient.OnConnectionFailedListener {
+        implements NavigationView.OnNavigationItemSelectedListener, View.OnClickListener
+        , PopupMenu.OnMenuItemClickListener {
 
     private int RC_LOGIN = 100;
 
-    final static String FB_URL = "http://www.facebook.com/abmusicoffline/";
-    final static String WEBSITE = "http://www.thetechguru.in";
-    final static String GITHUB = "https://github.com/amit-bhandari/AB-Music-Player";
-    final static String INSTA_WEBSITE = "https://www.instagram.com/ab_music__/?hl=en";
     final static String LYRIC_CARD_GIF = "https://media.giphy.com/media/2w6JlMibDu9ZL9xVuB/giphy.gif";
     final static String SAMPLE_LYRIC_CARD_URL = "https://amit-bhandari.github.io/photos/app-assets/lyric_card.webp";
-    final static String AB_REMOTE_WALL_URL = "https://play.google.com/store/apps/details?id=in.thetechguru.walle.remote.abremotewallpaperchanger&hl=en";
 
     private long mLastClickTime = 0;
 
@@ -195,9 +176,6 @@ public class ActivityMain extends AppCompatActivity
 
     private String currentPageSort = ""; //holds the value for pref id for current page sort by
 
-    private GoogleApiClient mGoogleApiClient;
-    private static final int RC_SIGN_IN = 7;
-
     //tab sequence
     int[] savedTabSeqInt = {0, 1, 2, 3, 4, 5};
 
@@ -237,9 +215,7 @@ public class ActivityMain extends AppCompatActivity
                 updateUI(false);
             }
 
-            if (viewPagerAdapter.getItem(viewPager.getCurrentItem()) instanceof FragmentAlbumLibrary) {
-                //this should not happen
-            } else if (viewPagerAdapter.getItem(viewPager.getCurrentItem()) instanceof FragmentLibrary) {
+            if (viewPagerAdapter.getItem(viewPager.getCurrentItem()) instanceof FragmentLibrary) {
                 ((FragmentLibrary) viewPagerAdapter.getItem(viewPager.getCurrentItem()))
                         .updateItem(position, title, artist, album);
             }
@@ -548,7 +524,6 @@ public class ActivityMain extends AppCompatActivity
         //if updating or first install
         if (verCode != 0 && MyApp.getPref().getInt(getString(R.string.pref_version_code), -1) < verCode) {
 
-            MyApp.getPref().edit().putString(getString(R.string.pref_card_image_links), "").apply();
             MaterialDialog dialog = new MyDialogBuilder(this)
                     .title(getString(R.string.main_act_whats_new_title))
                     .content(getString(R.string.whats_new))
@@ -903,15 +878,10 @@ public class ActivityMain extends AppCompatActivity
     private void handleBackPressed() {
 
         DrawerLayout drawer = findViewById(R.id.drawer_layout);
-        int count = getSupportFragmentManager().getBackStackEntryCount();
 
         if (drawer.isDrawerOpen(GravityCompat.START)) {
             drawer.closeDrawer(GravityCompat.START);
-        } else if (count > 0) {
-            findViewById(R.id.mini_player).setVisibility(View.VISIBLE);
-            getSupportFragmentManager().popBackStack();
-        }//see if current fragment is folder fragment, if yes, override onBackPressed with fragments own action
-        else if (savedTabSeqInt[viewPager.getCurrentItem()] == Constants.TABS.FOLDER) {
+        } else if (savedTabSeqInt[viewPager.getCurrentItem()] == Constants.TABS.FOLDER) {
             if (viewPagerAdapter.getItem(viewPager.getCurrentItem()) instanceof FragmentFolderLibrary) {
                 Intent intent = new Intent(NOTIFY_BACK_PRESSED);
                 LocalBroadcastManager.getInstance(getApplicationContext()).sendBroadcast(intent);
@@ -976,8 +946,7 @@ public class ActivityMain extends AppCompatActivity
         switch (item.getItemId()) {
             case R.id.action_settings:
                 startActivity(new Intent(this, ActivitySettings.class)
-                        .putExtra("launchedFrom", Constants.PREF_LAUNCHED_FROM.MAIN)
-                        .putExtra("ad", true));
+                        .putExtra("launchedFrom", Constants.PREF_LAUNCHED_FROM.MAIN));
                 overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left);
                 finish();
                 break;
@@ -1052,10 +1021,6 @@ public class ActivityMain extends AppCompatActivity
 
             case Constants.TABS.GENRE:
                 currentPageSort = getString(R.string.pref_genre_sort_by);
-                break;
-
-            case Constants.TABS.FOLDER:
-            case Constants.TABS.PLAYLIST:
                 break;
 
             case Constants.TABS.TRACKS:
@@ -1203,22 +1168,17 @@ public class ActivityMain extends AppCompatActivity
 
         if (id == R.id.nav_settings) {
             startActivity(new Intent(this, ActivitySettings.class)
-                    .putExtra("launchedFrom", Constants.PREF_LAUNCHED_FROM.DRAWER)
-                    .putExtra("ad", true));
+                    .putExtra("launchedFrom", Constants.PREF_LAUNCHED_FROM.DRAWER));
             overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left);
             finish();
         } else if (id == R.id.nav_share) {
             shareApp();
         } else if (id == R.id.nav_rate) {
             setRateDialog();
-        } else if (id == R.id.nav_website) {
-            openUrl(Uri.parse(WEBSITE));
         } else if (id == R.id.nav_explore_lyrics) {
             searchLyricDialog();
         } else if (id == R.id.nav_lyric_card) {
             lyricCardDialog();
-        } else if (id == 192) {
-            //uploadPhotos();
         } else if (id == R.id.nav_saved_lyrics) {
             startActivity(new Intent(this, ActivitySavedLyrics.class));
             overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left);
@@ -1406,15 +1366,6 @@ public class ActivityMain extends AppCompatActivity
         }
     }
 
-    private void tryApp() {
-        final String appPackageName = "in.thetechguru.walle.remote.abremotewallpaperchanger"; // getPackageName() from Context or Activity object
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + appPackageName)));
-        } catch (ActivityNotFoundException anfe) {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + appPackageName)));
-        }
-    }
-
     private void openUrl(Uri parse) {
         try {
             Intent browserIntent = new Intent(Intent.ACTION_VIEW, parse);
@@ -1422,18 +1373,6 @@ public class ActivityMain extends AppCompatActivity
         } catch (Exception e) {
             Snackbar.make(rootView, getString(R.string.error_opening_browser), Snackbar.LENGTH_SHORT).show();
         }
-    }
-
-    private void feedbackEmail() {
-        String myDeviceModel = "Model : " + Build.MODEL + " Version : " + Build.VERSION.RELEASE;
-
-        Intent emailIntent = new Intent(Intent.ACTION_SENDTO, Uri.fromParts(
-                "mailto", getString(R.string.au_email_id), null));
-        String[] address = new String[]{getString(R.string.au_email_id)};
-        emailIntent.putExtra(Intent.EXTRA_EMAIL, address);
-        emailIntent.putExtra(Intent.EXTRA_SUBJECT, "¯\\_(ツ)_/¯ AB Music ¯\\_(ツ)_/¯  : " + myDeviceModel);
-        emailIntent.putExtra(Intent.EXTRA_TEXT, "Hello AB, \n\n You are coolest person I know on the planet and I just want to say that ");
-        startActivity(Intent.createChooser(emailIntent, "Write me"));
     }
 
     private void shareApp() {
@@ -1658,8 +1597,6 @@ public class ActivityMain extends AppCompatActivity
                     buttonPlay.setImageDrawable(ContextCompat.getDrawable(this, R.drawable.ic_play_arrow_black_24dp));
                 }
                 setTextAndIconColor();
-
-                actionMode = startSupportActionMode(this);
                 break;
 
             case R.id.next_mini_plaayrer:
@@ -1972,79 +1909,6 @@ public class ActivityMain extends AppCompatActivity
         //dialog.getWindow().getAttributes().windowAnimations = R.style.MyAnimation_Window;
 
         dialog.show();
-    }
-
-    private void updateDrawerUI(String displayName, String personPhotoUrl, boolean signedIn) {
-        final TextView textView = navigationView.getHeaderView(0).findViewById(R.id.signed_up_user_name);
-        if (displayName != null) {
-            textView.setText(displayName);
-        } else {
-            textView.setText("");
-        }
-
-        final RoundedImageView imageView = navigationView.getHeaderView(0).findViewById(R.id.navHeaderImageView);
-        if (personPhotoUrl != null) {
-            Glide.with(getApplicationContext()).load(personPhotoUrl)
-                    .asBitmap()
-                    .thumbnail(0.5f)
-                    .diskCacheStrategy(DiskCacheStrategy.ALL)
-                    .into(new SimpleTarget<Bitmap>(300, 300) {
-                        @Override
-                        public void onResourceReady(Bitmap resource, GlideAnimation glideAnimation) {
-                            imageView.setImageBitmap(resource);
-                        }
-                    });
-        } else {
-            int defaultAlbumArtSetting = MyApp.getPref().getInt(getString(R.string.pref_default_album_art), 0);
-            switch (defaultAlbumArtSetting) {
-                case 0:
-                    imageView.setImageResource(R.drawable.ic_batman_1);
-                    break;
-
-                case 1:
-                    imageView.setImageDrawable(UtilityFun.getDefaultAlbumArtDrawable());
-                    break;
-            }
-        }
-
-        navigationView.getMenu().clear(); //clear old inflated items.
-        if (signedIn) {
-            navigationView.inflateMenu(R.menu.drawer_menu_logged_in);
-        } else {
-            navigationView.inflateMenu(R.menu.drawer_menu_logged_out);
-        }
-    }
-
-    @Override
-    public void onConnectionFailed(@NonNull ConnectionResult connectionResult) {
-        Log.d(Constants.TAG, "onConnectionFailed:" + connectionResult);
-    }
-
-    ActionMode actionMode;
-
-    @Override
-    public boolean onCreateActionMode(ActionMode mode, Menu menu) {
-        if (actionMode != null) {
-            MenuInflater inflater = actionMode.getMenuInflater();
-            inflater.inflate(R.menu.menu_cab_recyclerview_lyrics, menu);
-            return true;
-        }
-        return false;
-    }
-
-    @Override
-    public boolean onPrepareActionMode(ActionMode mode, Menu menu) {
-        return false;
-    }
-
-    @Override
-    public boolean onActionItemClicked(ActionMode mode, MenuItem item) {
-        return false;
-    }
-
-    @Override
-    public void onDestroyActionMode(ActionMode mode) {
-
     }
 
     private class ViewPagerAdapter extends FragmentPagerAdapter {

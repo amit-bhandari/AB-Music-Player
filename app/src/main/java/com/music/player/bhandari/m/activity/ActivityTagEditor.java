@@ -7,7 +7,6 @@ import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.Environment;
 import android.provider.MediaStore;
 
 import androidx.activity.OnBackPressedCallback;
@@ -86,7 +85,6 @@ public class ActivityTagEditor extends AppCompatActivity implements View.OnClick
     private final int SAVE = 10;
     boolean fChanged = false;
     private TrackItem item;
-    private String ALBUM_ART_PATH = "";
     //file path where changed image file is stored
     private String new_artwork_path = "";
 
@@ -122,8 +120,6 @@ public class ActivityTagEditor extends AppCompatActivity implements View.OnClick
 
         //show info dialog
         showInfoDialog();
-
-        ALBUM_ART_PATH = Environment.getExternalStorageDirectory().getAbsolutePath() + "/" + getString(R.string.album_art_dir_name);
 
         //findViewById(R.id.root_view_tag_editor).setBackgroundDrawable(ColorHelper.GetGradientDrawableDark());
 
@@ -252,8 +248,6 @@ public class ActivityTagEditor extends AppCompatActivity implements View.OnClick
                     Log.v(Constants.TAG, edited_title);
                     Log.v(Constants.TAG, edited_artist);
                     Log.v(Constants.TAG, edited_album);
-                    String edited_genre = "";
-                    Log.v(Constants.TAG, edited_genre);
                 } else {
                     Intent intent;
                     int launchedFrom = getIntent().getIntExtra("from", Constants.TAG_EDITOR_LAUNCHED_FROM.MAIN_LIB);
@@ -389,7 +383,6 @@ public class ActivityTagEditor extends AppCompatActivity implements View.OnClick
 
         if (requestCode == 1) {
             //dumpIntent(data);
-            checkAndCreateAlbumArtDirectory();
             Uri uri = data.getData();
             if (uri != null && album_art != null) {
                 Log.v(Constants.TAG, data.toString());
@@ -403,18 +396,6 @@ public class ActivityTagEditor extends AppCompatActivity implements View.OnClick
                         .into(album_art);
                 new_artwork_path = file_path_artwork;
             }
-        }
-    }
-
-    private void checkAndCreateAlbumArtDirectory() {
-        File f = new File(ALBUM_ART_PATH);
-        if (f.exists()) {
-            return;
-        }
-        try {
-            f.mkdir();
-        } catch (Exception ignored) {
-
         }
     }
 

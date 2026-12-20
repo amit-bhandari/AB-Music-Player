@@ -64,64 +64,47 @@ public class ActivityEqualizer extends AppCompatActivity {
     @BindView(R.id.equalizerScrollView)
     ScrollView mScrollView;
 
-    @BindView(R.id.equalizerLinearLayout)
-    View equalizerView;
-
     // 50Hz equalizer controls.
     @BindView(R.id.equalizer50Hz)
     VerticalSeekBar equalizer50HzSeekBar;
     @BindView(R.id.text50HzGain)
     TextView text50HzGainTextView;
-    @BindView(R.id.text50Hz)
-    TextView text50Hz;
 
     // 130Hz equalizer controls.
     @BindView(R.id.equalizer130Hz)
     VerticalSeekBar equalizer130HzSeekBar;
     @BindView(R.id.text130HzGain)
     TextView text130HzGainTextView;
-    @BindView(R.id.text130Hz)
-    TextView text130Hz;
 
     // 320Hz equalizer controls.
     @BindView(R.id.equalizer320Hz)
     VerticalSeekBar equalizer320HzSeekBar;
     @BindView(R.id.text320HzGain)
     TextView text320HzGainTextView;
-    @BindView(R.id.text320Hz)
-    TextView text320Hz;
 
     // 800 Hz equalizer controls.
     @BindView(R.id.equalizer800Hz)
     VerticalSeekBar equalizer800HzSeekBar;
     @BindView(R.id.text800HzGain)
     TextView text800HzGainTextView;
-    @BindView(R.id.text800Hz)
-    TextView text800Hz;
 
     // 2 kHz equalizer controls.
     @BindView(R.id.equalizer2kHz)
     VerticalSeekBar equalizer2kHzSeekBar;
     @BindView(R.id.text2kHzGain)
     TextView text2kHzGainTextView;
-    @BindView(R.id.text2kHz)
-    TextView text2kHz;
 
     // 5 kHz equalizer controls.
     @BindView(R.id.equalizer5kHz)
     VerticalSeekBar equalizer5kHzSeekBar;
     @BindView(R.id.text5kHzGain)
     TextView text5kHzGainTextView;
-    @BindView(R.id.text5kHz)
-    TextView text5kHz;
 
     // 12.5 kHz equalizer controls.
     @BindView(R.id.equalizer12_5kHz)
     VerticalSeekBar equalizer12_5kHzSeekBar;
     @BindView(R.id.text12_5kHzGain)
     TextView text12_5kHzGainTextView;
-    @BindView(R.id.text12_5kHz)
-    TextView text12_5kHz;
 
     // Equalizer preset controls.
     @BindView(R.id.loadPresetButton)
@@ -130,12 +113,6 @@ public class ActivityEqualizer extends AppCompatActivity {
     RelativeLayout saveAsPresetButton;
     @BindView(R.id.resetAllButton)
     RelativeLayout resetAllButton;
-    @BindView(R.id.load_preset_text)
-    TextView loadPresetText;
-    @BindView(R.id.save_as_preset_text)
-    TextView savePresetText;
-    @BindView(R.id.reset_all_text)
-    TextView resetAllText;
 
     // Temp variables that hold the equalizer's settings.
     private int fiftyHertzLevel = 16;
