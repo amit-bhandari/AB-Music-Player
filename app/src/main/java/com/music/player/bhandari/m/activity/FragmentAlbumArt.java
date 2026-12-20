@@ -160,8 +160,6 @@ public class FragmentAlbumArt extends Fragment{
 
             int defaultAlbumArtSetting = MyApp.getPref().getInt(getString(R.string.pref_default_album_art), 0);
 
-            final int[] retryCount = {0};
-
             switch (defaultAlbumArtSetting){
                 case 0:
                     request.listener(new RequestListener<Uri, GlideDrawable>() {

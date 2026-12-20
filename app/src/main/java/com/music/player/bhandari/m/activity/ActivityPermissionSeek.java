@@ -181,19 +181,7 @@ public class ActivityPermissionSeek extends AppCompatActivity {
         mRemoteConfig.setConfigSettingsAsync(remoteConfigSettings);
         mRemoteConfig.setDefaultsAsync(R.xml.remote_config_defaults);
 
-        mRemoteConfig.fetchAndActivate()
-                .addOnCompleteListener(task -> {
-                    Log.d("ActivityPermissionSeek", "onComplete: ");
-                    if (task.isSuccessful()) {
-                        final String message = mRemoteConfig.getString("developer_message");
-
-                        //new developer message, update UI
-                        if (!MyApp.getPref().getString("developer_message", "").equals(message)) {
-                            MyApp.getPref().edit().putString("developer_message", message).apply();
-                            MyApp.getPref().edit().putBoolean("new_dev_message", true).apply();
-                        }
-                    }
-                });
+        mRemoteConfig.fetchAndActivate();
     }
 
 
@@ -269,14 +257,6 @@ public class ActivityPermissionSeek extends AppCompatActivity {
                 , -1) != Constants.CLICK_ON_NOTIF.OPEN_DISC_VIEW) {
             MyApp.getPref().edit().putInt(getString(R.string.pref_click_on_notif)
                     , Constants.CLICK_ON_NOTIF.OPEN_DISC_VIEW).apply();
-        }
-
-        //REMOVED PREFERENCES
-
-        if (MyApp.getPref().getFloat(getString(R.string.pref_disc_size)
-                , -1) != Constants.DISC_SIZE.MEDIUM) {
-            MyApp.getPref().edit().putFloat(getString(R.string.pref_disc_size)
-                    , Constants.DISC_SIZE.MEDIUM).apply();
         }
     }
 

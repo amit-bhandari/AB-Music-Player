@@ -50,8 +50,6 @@ import com.bumptech.glide.request.RequestListener;
 import com.bumptech.glide.request.target.Target;
 import com.getkeepsafe.taptargetview.TapTarget;
 import com.getkeepsafe.taptargetview.TapTargetSequence;
-import com.google.gson.Gson;
-import com.google.gson.reflect.TypeToken;
 import com.music.player.bhandari.m.MyApp;
 import com.music.player.bhandari.m.R;
 import com.music.player.bhandari.m.UIElementHelper.ColorHelper;
@@ -67,11 +65,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.lang.reflect.Type;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import butterknife.BindView;
@@ -127,8 +122,6 @@ public class ActivityLyricCard extends AppCompatActivity implements View.OnTouch
     View overImageLayer;
     @BindView(R.id.watermark)
     View watermark;
-    @BindView(R.id.root_view_lyric_card)
-    View rootView;
 
     float dx;   //for dragging text views
     float dy;
@@ -139,8 +132,6 @@ public class ActivityLyricCard extends AppCompatActivity implements View.OnTouch
     private int currentTextAlignment = 0;
     private List<Typeface> typefaces = new ArrayList<>();
     int currentFontPosition = 0;
-
-    private final static int DAYS_UNTIL_CACHE = 5;//Min number of days
 
     boolean typefaceSet = false;
 
@@ -248,16 +239,6 @@ public class ActivityLyricCard extends AppCompatActivity implements View.OnTouch
 
         recyclerViewImages.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
         recyclerViewImages.setAdapter(imagesAdapter);
-
-        //get images links
-        Type type = new TypeToken<Map<String, String>>() {
-        }.getType();
-        Map<String, String> urls;
-        urls = new Gson().fromJson(MyApp.getPref().getString(getString(R.string.pref_card_image_links), ""), type);
-        if (System.currentTimeMillis() >= MyApp.getPref().getLong(getString(R.string.pref_card_image_saved_at), 0) + DAYS_UNTIL_CACHE
-                && urls != null) {
-            imagesAdapter.setUrls(urls);
-        }
 
         initiateDragView();
 
@@ -800,9 +781,6 @@ public class ActivityLyricCard extends AppCompatActivity implements View.OnTouch
                         setMainImage(artistInfo.getImageUrl());
                     } else {
                         Toast.makeText(ActivityLyricCard.this, "Artist image not found", Toast.LENGTH_SHORT).show();
-                        if (imagesAdapter.urls.size() > 0) {
-                            setMainImage(imagesAdapter.urls.get(0));
-                        }
                     }
                 }
             }, artist, null).start();
@@ -899,8 +877,6 @@ public class ActivityLyricCard extends AppCompatActivity implements View.OnTouch
 
     class ImagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
-        private Map<String, String> urls = new LinkedHashMap<>();
-
         @NonNull
         @Override
         public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -913,57 +889,35 @@ public class ActivityLyricCard extends AppCompatActivity implements View.OnTouch
                 case 1:
                     v = LayoutInflater.from(ActivityLyricCard.this).inflate(R.layout.item_artist_image, parent, false);
                     return new ArtistHolder(v);
-
-                case 2:
-                    v = LayoutInflater.from(ActivityLyricCard.this).inflate(R.layout.item_image_lyric_card, parent, false);
-                    return new ImageHolder(v);
             }
             return null;
         }
 
         @Override
         public int getItemViewType(int position) {
-            switch (position) {
-                case 0:
-                    return 0;
-
-                case 1:
-                    return 1;
-
-                default:
-                    return 2;
-            }
+            return position;
         }
 
         @Override
         public void onBindViewHolder(@NonNull final RecyclerView.ViewHolder holder, int position) {
-            switch (holder.getItemViewType()) {
-                case 1:
-                    //load artist image in thumbnail view
-                    ArtistInfo info = OfflineStorageArtistBio.getArtistInfoFromCache(artistText.getText().toString());
-                    Log.d("ImagesAdapter", "onBindViewHolder: " + info);
-                    if (info != null) {
-                        ((ArtistHolder) holder).progressBar.setVisibility(View.VISIBLE);
-                        loadImageUsingGlide(info.getImageUrl(), ((ArtistHolder) holder).imageView, ((ArtistHolder) holder).progressBar);
-                    } else if (UtilityFun.isConnectedToInternet()) {
-                        String artist = UtilityFun.filterArtistString(artistText.getText().toString());
-                        new DownloadArtInfoThread(new ArtistInfo.Callback() {
-                            @Override
-                            public void onArtInfoDownloaded(ArtistInfo artistInfo) {
-                                if (artistInfo != null && !artistInfo.getImageUrl().isEmpty()) {
-                                    loadImageUsingGlide(artistInfo.getImageUrl(), ((ArtistHolder) holder).imageView, ((ArtistHolder) holder).progressBar);
-                                }
+            if (holder.getItemViewType() == 1) {
+                //load artist image in thumbnail view
+                ArtistInfo info = OfflineStorageArtistBio.getArtistInfoFromCache(artistText.getText().toString());
+                Log.d("ImagesAdapter", "onBindViewHolder: " + info);
+                if (info != null) {
+                    ((ArtistHolder) holder).progressBar.setVisibility(View.VISIBLE);
+                    loadImageUsingGlide(info.getImageUrl(), ((ArtistHolder) holder).imageView, ((ArtistHolder) holder).progressBar);
+                } else if (UtilityFun.isConnectedToInternet()) {
+                    String artist = UtilityFun.filterArtistString(artistText.getText().toString());
+                    new DownloadArtInfoThread(new ArtistInfo.Callback() {
+                        @Override
+                        public void onArtInfoDownloaded(ArtistInfo artistInfo) {
+                            if (artistInfo != null && !artistInfo.getImageUrl().isEmpty()) {
+                                loadImageUsingGlide(artistInfo.getImageUrl(), ((ArtistHolder) holder).imageView, ((ArtistHolder) holder).progressBar);
                             }
-                        }, artist, null).start();
-                    }
-                    break;
-
-                case 2:
-                    if (holder instanceof ImageHolder) {
-                        ((ImageHolder) holder).progressBar.setVisibility(View.VISIBLE);
-                        loadImageUsingGlide(getThumbElementByIndex(position - 2), ((ImageHolder) holder).imageView, ((ImageHolder) holder).progressBar);
-                    }
-                    break;
+                        }
+                    }, artist, null).start();
+                }
             }
         }
 
@@ -990,41 +944,7 @@ public class ActivityLyricCard extends AppCompatActivity implements View.OnTouch
 
         @Override
         public int getItemCount() {
-            return urls.size() + 2; //offset for 2 extra elements
-        }
-
-        void setUrls(Map<String, String> urls) {
-            this.urls = urls;
-            if (urls.size() != 0) {
-                List<String> mainUrls = new ArrayList<>(urls.values());
-                setMainImage(mainUrls.get(UtilityFun.getRandom(0, urls.size())));
-            }
-            notifyDataSetChanged();
-        }
-
-        private String getThumbElementByIndex(int index) {
-            return (urls.keySet().toArray())[index].toString();
-        }
-
-        private String getMainElementByIndex(int index) {
-            return urls.get((urls.keySet().toArray())[index]);
-        }
-
-        class ImageHolder extends RecyclerView.ViewHolder {
-            ImageView imageView;
-            ProgressBar progressBar;
-
-            ImageHolder(View itemView) {
-                super(itemView);
-                itemView.setOnClickListener(new View.OnClickListener() {
-                    @Override
-                    public void onClick(View view) {
-                        setMainImage(getMainElementByIndex(getLayoutPosition() - 2));
-                    }
-                });
-                imageView = itemView.findViewById(R.id.image_lyric_card);
-                progressBar = itemView.findViewById(R.id.progressBar);
-            }
+            return 2;
         }
 
         class ArtistHolder extends RecyclerView.ViewHolder {
