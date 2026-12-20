@@ -208,27 +208,25 @@ public class MainLibraryAdapter extends RecyclerView.Adapter<MainLibraryAdapter.
     private static final int VIEW_TYPE_ARTIST_GRID = -101;
     private static final int VIEW_TYPE_GENRE_TILE = -102;
 
-    private static final int[][] GENRE_TILE_GRADIENTS = new int[][]{
-            {0xFFB52275, 0xFF4A1D70}, // Magenta -> Deep Purple
-            {0xFF0A8D96, 0xFF1E3E8C}, // Teal -> Ocean Blue
-            {0xFF5D26B5, 0xFF2D2A91}, // Electric Violet -> Indigo
-            {0xFFA12286, 0xFF4C1D75}, // Berry Rose -> Royal Plum
-            {0xFF1A6BC7, 0xFF2B2891}, // Cobalt -> Deep Sapphire
-            {0xFF4D29BC, 0xFF2E1E7A}, // Indigo -> Midnight Violet
-            {0xFF0A8C78, 0xFF1A2F72}, // Emerald Teal -> Deep Navy
-            {0xFF8E248C, 0xFF3C2282}  // Orchid -> Deep Violet
-    };
+    private static final int[] GENRE_TILE_WASH_ALPHAS = new int[]{61, 36, 41, 56, 51, 38};
+    private static final int GENRE_TILE_DARK_BASE = 0xB8121216;
 
     private Drawable createGenreTileBackground(int index) {
-        int[] colors = GENRE_TILE_GRADIENTS[Math.abs(index) % GENRE_TILE_GRADIENTS.length];
+        int accent = ColorHelper.getThemeAccentColor();
+        int washAlpha = GENRE_TILE_WASH_ALPHAS[Math.abs(index) % GENRE_TILE_WASH_ALPHAS.length];
+        int startColor = Color.argb(washAlpha, Color.red(accent), Color.green(accent), Color.blue(accent));
+        int strokeColor = Color.argb(72, Color.red(accent), Color.green(accent), Color.blue(accent));
+
         float radiusPx = TypedValue.applyDimension(
                 TypedValue.COMPLEX_UNIT_DIP, 16f, context.getResources().getDisplayMetrics());
         int strokePx = Math.max(1, Math.round(TypedValue.applyDimension(
                 TypedValue.COMPLEX_UNIT_DIP, 1f, context.getResources().getDisplayMetrics())));
 
-        GradientDrawable gradient = new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);
+        GradientDrawable gradient = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{startColor, GENRE_TILE_DARK_BASE});
         gradient.setCornerRadius(radiusPx);
-        gradient.setStroke(strokePx, 0x26FFFFFF);
+        gradient.setStroke(strokePx, strokeColor);
 
         GradientDrawable mask = new GradientDrawable();
         mask.setShape(GradientDrawable.RECTANGLE);
@@ -263,7 +261,14 @@ public class MainLibraryAdapter extends RecyclerView.Adapter<MainLibraryAdapter.
 
         if (status == Constants.FRAGMENT_STATUS.GENRE_FRAGMENT) {
             final View parentView = inflater.inflate(R.layout.item_genre_tile, parent, false);
-            ((ImageView) parentView.findViewById(R.id.menuPopup)).setColorFilter(Color.WHITE);
+            int accent = ColorHelper.getThemeAccentColor();
+            int primaryColor = ColorHelper.getPrimaryTextColor();
+            ((TextView) parentView.findViewById(R.id.header)).setTextColor(primaryColor);
+            ((TextView) parentView.findViewById(R.id.secondaryHeader)).setTextColor(0xB8FFFFFF);
+            ((TextView) parentView.findViewById(R.id.genreArtistCount)).setTextColor(0x94FFFFFF);
+            ((TextView) parentView.findViewById(R.id.genreWatermark)).setTextColor(
+                    Color.argb(66, Color.red(accent), Color.green(accent), Color.blue(accent)));
+            ((ImageView) parentView.findViewById(R.id.menuPopup)).setColorFilter(primaryColor);
             return new MainLibraryAdapter.MyViewHolder(parentView);
         }
 
