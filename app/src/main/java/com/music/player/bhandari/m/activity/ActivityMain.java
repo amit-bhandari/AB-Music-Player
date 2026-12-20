@@ -185,18 +185,10 @@ public class ActivityMain extends AppCompatActivity
     protected void onNewIntent(Intent intent) {
         setIntent(intent);
         //go to tracks tab when clicked on add button in playlist section
-        int i = intent.getIntExtra("move_to_tab", -1);
-
-        int currentItemToBeSet = 0;
-        for (int tab : savedTabSeqInt) {
-            if (tab == i) {
-                break;
-            }
-            currentItemToBeSet++;
-        }
-
-        if (viewPager != null && i != -1) {
-            viewPager.setCurrentItem(currentItemToBeSet);
+        int moveToTab = intent.getIntExtra("move_to_tab", -1);
+        if (moveToTab != -1) {
+            selectTabById(moveToTab, true);
+            intent.removeExtra("move_to_tab");
         }
 
         boolean b = intent.getBooleanExtra("refresh", false);
@@ -432,6 +424,14 @@ public class ActivityMain extends AppCompatActivity
         fab_right_side.setBackgroundTintList(ColorStateList.valueOf(ColorHelper.getWidgetColor()));
         fab_right_side.setOnClickListener(this);
 
+        if (getIntent() != null) {
+            int moveToTab = getIntent().getIntExtra("move_to_tab", -1);
+            if (moveToTab != -1) {
+                selectTabById(moveToTab, false);
+                getIntent().removeExtra("move_to_tab");
+            }
+        }
+
         fab_lock.setBackgroundTintList(ColorStateList.valueOf(ColorHelper.getWidgetColor()));
         fab_lock.setOnClickListener(this);
 
@@ -457,6 +457,50 @@ public class ActivityMain extends AppCompatActivity
                 handleBackPressed();
             }
         });
+    }
+
+    private int getCurrentTabId() {
+        if (viewPager != null && savedTabSeqInt != null) {
+            int currentItem = viewPager.getCurrentItem();
+            if (currentItem >= 0 && currentItem < savedTabSeqInt.length) {
+                return savedTabSeqInt[currentItem];
+            }
+        }
+        return -1;
+    }
+
+    private void selectTabById(int tabId, boolean smoothScroll) {
+        if (viewPager == null || savedTabSeqInt == null || tabId == -1) {
+            return;
+        }
+        int targetIndex = -1;
+        for (int idx = 0; idx < savedTabSeqInt.length; idx++) {
+            if (savedTabSeqInt[idx] == tabId) {
+                targetIndex = idx;
+                break;
+            }
+        }
+        if (targetIndex == -1) {
+            return;
+        }
+        viewPager.setCurrentItem(targetIndex, smoothScroll);
+        TabLayout tabLayout = findViewById(R.id.tabs);
+        if (tabLayout != null) {
+            final int finalTargetIndex = targetIndex;
+            tabLayout.post(() -> tabLayout.setScrollPosition(finalTargetIndex, 0f, true));
+        }
+    }
+
+    private void openSettings(int launchedFrom) {
+        Intent intent = new Intent(this, ActivitySettings.class)
+                .putExtra("launchedFrom", launchedFrom);
+        int currentTab = getCurrentTabId();
+        if (currentTab != -1) {
+            intent.putExtra("move_to_tab", currentTab);
+        }
+        startActivity(intent);
+        overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left);
+        finish();
     }
 
     private void setTextAndIconColor() {
@@ -945,10 +989,7 @@ public class ActivityMain extends AppCompatActivity
 
         switch (item.getItemId()) {
             case R.id.action_settings:
-                startActivity(new Intent(this, ActivitySettings.class)
-                        .putExtra("launchedFrom", Constants.PREF_LAUNCHED_FROM.MAIN));
-                overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left);
-                finish();
+                openSettings(Constants.PREF_LAUNCHED_FROM.MAIN);
                 break;
 
             case R.id.action_refresh:
@@ -1167,10 +1208,7 @@ public class ActivityMain extends AppCompatActivity
         int id = item.getItemId();
 
         if (id == R.id.nav_settings) {
-            startActivity(new Intent(this, ActivitySettings.class)
-                    .putExtra("launchedFrom", Constants.PREF_LAUNCHED_FROM.DRAWER));
-            overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left);
-            finish();
+            openSettings(Constants.PREF_LAUNCHED_FROM.DRAWER);
         } else if (id == R.id.nav_share) {
             shareApp();
         } else if (id == R.id.nav_rate) {

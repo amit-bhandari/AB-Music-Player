@@ -87,6 +87,7 @@ import io.github.inflationx.viewpump.ViewPumpContextWrapper;
 public class ActivitySettings extends AppCompatActivity {
 
     private int launchedFrom = 0;
+    private int returnToTab = -1;
     private PlayerService playerService;
 
     private static final int MAIN_LIB = 0;
@@ -128,6 +129,7 @@ public class ActivitySettings extends AppCompatActivity {
         super.onCreate(savedInstanceState);
 
         launchedFrom = getIntent().getIntExtra("launchedFrom", 0);
+        returnToTab = getIntent().getIntExtra("move_to_tab", -1);
         setContentView(R.layout.acitivty_settings);
 
         Toolbar toolbar = findViewById(R.id.toolbar_);
@@ -161,20 +163,27 @@ public class ActivitySettings extends AppCompatActivity {
     private void navigateBack() {
         switch (launchedFrom) {
             case Constants.PREF_LAUNCHED_FROM.MAIN:
-                startActivity(new Intent(this, ActivityMain.class));
+            case Constants.PREF_LAUNCHED_FROM.DRAWER: {
+                Intent mainIntent = new Intent(this, ActivityMain.class);
+                if (returnToTab != -1) {
+                    mainIntent.putExtra("move_to_tab", returnToTab);
+                }
+                startActivity(mainIntent);
                 break;
-
-            case Constants.PREF_LAUNCHED_FROM.DRAWER:
-                startActivity(new Intent(this, ActivityMain.class));
-                break;
+            }
 
             case Constants.PREF_LAUNCHED_FROM.NOW_PLAYING:
                 startActivity(new Intent(this, ActivityNowPlaying.class));
                 break;
 
-            default:
-                startActivity(new Intent(this, ActivityMain.class));
+            default: {
+                Intent mainIntent = new Intent(this, ActivityMain.class);
+                if (returnToTab != -1) {
+                    mainIntent.putExtra("move_to_tab", returnToTab);
+                }
+                startActivity(mainIntent);
                 break;
+            }
         }
         overridePendingTransition(android.R.anim.slide_in_left, android.R.anim.slide_out_right);
         finish();
