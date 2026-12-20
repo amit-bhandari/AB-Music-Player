@@ -2,16 +2,9 @@ package com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics;
 
 import android.util.Log;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-import com.google.gson.JsonSyntaxException;
 import com.music.player.bhandari.m.model.Constants;
-import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.Keys;
-import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.annotations.Reflection;
 import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.Net;
 
-import org.jsoup.Connection;
 import org.jsoup.HttpStatusException;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
@@ -19,10 +12,7 @@ import org.jsoup.safety.Safelist;
 import org.jsoup.select.Elements;
 
 import java.io.IOException;
-import java.net.URL;
-import java.net.URLEncoder;
 import java.text.Normalizer;
-import java.util.ArrayList;
 import java.util.regex.Pattern;
 
 /**
@@ -43,49 +33,6 @@ import java.util.regex.Pattern;
  */
 public class Genius {
 
-    @Reflection
-    public static final String domain = "genius.com";
-
-    public static ArrayList<Lyrics> search(String query) {
-        ArrayList<Lyrics> results = new ArrayList<>();
-        query = Normalizer.normalize(query, Normalizer.Form.NFD).replaceAll("\\p{InCombiningDiacriticalMarks}+", "");
-        JsonObject response = null;
-        try {
-            URL queryURL = new URL(String.format("http://api.genius.com/search?q=%s", URLEncoder.encode(query, "UTF-8")));
-            Connection connection = Jsoup.connect(queryURL.toExternalForm())
-                    .header("Authorization", "Bearer " + Keys.GENIUS)
-                    .timeout(0)
-                    .ignoreContentType(true);
-            Document document = connection.userAgent(Net.USER_AGENT).get();
-            response = new JsonParser().parse(document.text()).getAsJsonObject();
-        } catch (JsonSyntaxException e) {
-            e.printStackTrace();
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-
-        if (response == null || response.getAsJsonObject("meta").get("status").getAsInt() != 200)
-            return results;
-        JsonArray hits = response.getAsJsonObject("response").getAsJsonArray("hits");
-
-        int processed = 0;
-        while (processed < hits.size()) {
-            JsonObject song = hits.get(processed).getAsJsonObject().getAsJsonObject("result");
-            String artist = song.getAsJsonObject("primary_artist").get("name").getAsString();
-            String title = song.get("title").getAsString();
-            String url = "http://genius.com/songs/" + song.get("id").getAsString();
-            Lyrics l = new Lyrics(Lyrics.SEARCH_ITEM);
-            l.setArtist(artist);
-            l.setTitle(title);
-            l.setURL(url);
-            l.setSource("Genius");
-            results.add(l);
-            processed++;
-        }
-        return results;
-    }
-
-    @Reflection
     public static Lyrics fromMetaData(String originalArtist, String originalTitle) {
         String urlArtist = Normalizer.normalize(originalArtist, Normalizer.Form.NFD)
                 .replaceAll("\\p{InCombiningDiacriticalMarks}+", "");

@@ -22,12 +22,6 @@ package com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics;
 import android.os.Parcel;
 import android.os.Parcelable;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutput;
-import java.io.ObjectOutputStream;
 import java.io.Serializable;
 
 public class Lyrics implements Serializable, Parcelable {
@@ -138,14 +132,6 @@ public class Lyrics implements Serializable, Parcelable {
         this.mSourceUrl = uRL;
     }
 
-    public String getCoverURL() {
-        return mCoverURL;
-    }
-
-    public void setCoverURL(String coverURL) {
-        this.mCoverURL = coverURL;
-    }
-
     public String getText() {
         return mLyrics;
     }
@@ -172,26 +158,6 @@ public class Lyrics implements Serializable, Parcelable {
 
     public boolean isLRC() {
         return this.mLRC;
-    }
-
-    public byte[] toBytes() throws IOException {
-        ByteArrayOutputStream bos = new ByteArrayOutputStream();
-        try {
-            ObjectOutput out = new ObjectOutputStream(bos);
-            out.writeObject(this);
-            out.close();
-        } finally {
-            bos.close();
-        }
-        return bos.toByteArray();
-    }
-
-    public static Lyrics fromBytes(byte[] data) throws IOException, ClassNotFoundException {
-        if (data == null)
-            return null;
-        ByteArrayInputStream in = new ByteArrayInputStream(data);
-        ObjectInputStream is = new ObjectInputStream(in);
-        return (Lyrics) is.readObject();
     }
 
     @Override

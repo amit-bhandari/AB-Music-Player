@@ -22,72 +22,33 @@ package com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
-import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.annotations.Reflection;
 
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.parser.Parser;
 import org.jsoup.safety.Safelist;
-import org.jsoup.select.Elements;
 
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.net.URL;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
-import java.text.Normalizer;
-import java.util.ArrayList;
 
 import static com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics.Lyrics.ERROR;
 import static com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics.Lyrics.NEGATIVE_RESULT;
 import static com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics.Lyrics.NO_RESULT;
 import static com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics.Lyrics.POSITIVE_RESULT;
-import static com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.lyrics.Lyrics.SEARCH_ITEM;
 import static com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.Net.getUrlAsString;
 
 
 public class LyricWiki {
 
-    @Reflection
-    public static final String domain = "lyrics.wikia.com";
     private static final String baseUrl =
             "http://lyrics.wikia.com/api.php?action=lyrics&fmt=json&func=getSong&artist=%1s&song=%1s";
     private static final String baseAPIUrl =
             "http://lyrics.wikia.com/wikia.php?controller=LyricsApi&method=getSong&artist=%1s&song=%2s";
-    private static final String baseSearchUrl =
-            "http://lyrics.wikia.com/Special:Search?search=%s&fulltext=Search";
 
-    @Reflection
-    public static ArrayList<Lyrics> search(String query) {
-        ArrayList<Lyrics> results = new ArrayList<>();
-        query = query + " song";
-        query = Normalizer.normalize(query, Normalizer.Form.NFD).replaceAll("\\p{InCombiningDiacriticalMarks}+", "");
-        try {
-            URL queryURL = new URL(String.format(baseSearchUrl, URLEncoder.encode(query, "UTF-8")));
-            Document searchpage = Jsoup.connect(queryURL.toExternalForm()).timeout(0).get();
-            Elements searchResults = searchpage.getElementsByClass("Results");
-            if (searchResults.size() >= 1) {
-                searchResults = searchResults.get(0).getElementsByClass("result");
-                for (Element searchResult : searchResults) {
-                    String[] tags = searchResult.getElementsByTag("h1").text().split(":");
-                    if (tags.length != 2) continue;
-                    String url = searchResult.getElementsByTag("a").attr("href");
-                    Lyrics lyrics = new Lyrics(SEARCH_ITEM);
-                    lyrics.setArtist(tags[0]);
-                    lyrics.setTitle(tags[1]);
-                    lyrics.setURL(url);
-                    lyrics.setSource(domain);
-                    results.add(lyrics);
-                }
-            }
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-        return results;
-    }
-
-    @Reflection
     public static Lyrics fromMetaData(String artist, String title) {
         if ((artist == null) || (title == null))
             return new Lyrics(ERROR);
