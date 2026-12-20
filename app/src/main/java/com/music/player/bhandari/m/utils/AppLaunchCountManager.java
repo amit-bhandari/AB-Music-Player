@@ -1,17 +1,8 @@
 package com.music.player.bhandari.m.utils;
 
 import android.content.Context;
-import android.content.Intent;
-import android.content.SharedPreferences;
-import android.net.Uri;
 
-import androidx.annotation.NonNull;
-
-import com.afollestad.materialdialogs.DialogAction;
-import com.afollestad.materialdialogs.MaterialDialog;
 import com.music.player.bhandari.m.MyApp;
-import com.music.player.bhandari.m.R;
-import com.music.player.bhandari.m.UIElementHelper.MyDialogBuilder;
 
 /**
  * Copyright 2017 Amit Bhandari AB
@@ -31,92 +22,27 @@ import com.music.player.bhandari.m.UIElementHelper.MyDialogBuilder;
 
 public class AppLaunchCountManager {
 
-    private final static int DAYS_UNTIL_PROMPT = 1;//Min number of days
-    private final static int DAYS_UNTIL_RATE_ASK = 1;
-
     public static void app_launched(Context mContext) {
-        SharedPreferences prefs = mContext.getSharedPreferences("apprater", 0);
-        SharedPreferences.Editor editor = prefs.edit();
-
-        // Increment launch counter
-        long launch_count = prefs.getLong("launch_count", 0) + 1;
-        editor.putLong("launch_count", launch_count);
-
-        // Get date of first launch
-        Long date_firstLaunch = prefs.getLong("date_firstlaunch", 0);
-        if (date_firstLaunch == 0) {
-            date_firstLaunch = System.currentTimeMillis();
-            editor.putLong("date_firstlaunch", date_firstLaunch);
+        if (mContext == null) {
+            return;
         }
-
-        // Wait at least n days before opening
-        if (!prefs.getBoolean("dontshowagain", false)) {
-            if (launch_count % 5 == 0) {
-                if (System.currentTimeMillis() >= date_firstLaunch +
-                        (DAYS_UNTIL_PROMPT * 24 * 60 * 60 * 1000)) {
-                    showRateDialog(mContext, editor);
-                }
-            }
-        }
-
-        editor.apply();
-    }
-
-    private static void showRateDialog(final Context mContext, final SharedPreferences.Editor editor) {
-
-        MaterialDialog dialog = new MyDialogBuilder(mContext)
-                .title("Hello there!")
-                .content("This is AB (developer of AB Music) and I hope you" +
-                        " are enjoying AB Music as much as I enjoyed developing it. Please consider rating and leaving review for "
-                        + mContext.getString(R.string.app_name)
-                        + " on store, you will bring smile on my face. Thank you in advance!")
-                .positiveText("Rate now!")
-                .neutralText("Never")
-                .negativeText("Later maybe")
-                .onPositive(new MaterialDialog.SingleButtonCallback() {
-                    @Override
-                    public void onClick(@NonNull MaterialDialog dialog, @NonNull DialogAction which) {
-                        final String appPackageName = mContext.getPackageName(); // getPackageName() from Context or Activity object
-                        try {
-                            mContext.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + appPackageName)));
-                        } catch (android.content.ActivityNotFoundException anfe) {
-                            mContext.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + appPackageName)));
-                        }
-                    }
-                })
-                .onNeutral(new MaterialDialog.SingleButtonCallback() {
-                    @Override
-                    public void onClick(@NonNull MaterialDialog dialog, @NonNull DialogAction which) {
-                        if (editor != null) {
-                            editor.putBoolean("dontshowagain", true);
-                            editor.commit();
-                        }
-                    }
-                })
-                .build();
-
-        //dialog.getWindow().getAttributes().windowAnimations = R.style.MyAnimation_Window;
-
-        dialog.show();
-
-
+        ReviewPromptManager.getInstance(mContext).recordAppLaunched();
     }
 
     public static void nowPlayingLaunched() {
-        SharedPreferences prefs = MyApp.getContext().getSharedPreferences("apprater", 0);
-        SharedPreferences.Editor editor = prefs.edit();
-
-        // Increment launch counter
-        long launch_count = prefs.getLong("launch_count_now_playing", 0) + 1;
-        editor.putLong("launch_count_now_playing", launch_count);
-
-        editor.apply();
+        Context context = MyApp.getContext();
+        if (context == null) {
+            return;
+        }
+        ReviewPromptManager.getInstance(context).recordNowPlayingLaunched();
     }
 
     public static boolean isEligibleForRatingAsk() {
-        SharedPreferences prefs = MyApp.getContext().getSharedPreferences("apprater", 0);
-        Long date_firstLaunch = prefs.getLong("date_firstlaunch", 0);
-        return date_firstLaunch != 0 && System.currentTimeMillis() >= date_firstLaunch + (DAYS_UNTIL_RATE_ASK * 24 * 60 * 60 * 1000);
+        Context context = MyApp.getContext();
+        if (context == null) {
+            return false;
+        }
+        return ReviewPromptManager.getInstance(context).isEligibleForRatingAsk();
     }
 
 }

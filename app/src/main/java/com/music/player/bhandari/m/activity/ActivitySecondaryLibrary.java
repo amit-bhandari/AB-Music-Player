@@ -63,6 +63,7 @@ import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.offlineStorage.Of
 import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.tasks.DownloadArtInfoThread;
 import com.music.player.bhandari.m.qlyrics.LyricsAndArtistInfo.tasks.DownloadArtistBioThread;
 import com.music.player.bhandari.m.service.PlayerService;
+import com.music.player.bhandari.m.utils.ReviewPromptManager;
 import com.music.player.bhandari.m.utils.UtilityFun;
 
 import java.util.ArrayList;
@@ -790,6 +791,7 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
     public void onResume() {
         super.onResume();
         MyApp.isAppVisible = true;
+        ReviewPromptManager.getInstance(getApplicationContext()).markChildScreenVisited();
         if (MyApp.getService() == null) {
             UtilityFun.restartApp();
             finish();
@@ -809,6 +811,9 @@ public class ActivitySecondaryLibrary extends AppCompatActivity implements View.
     @Override
     protected void onPause() {
         MyApp.isAppVisible = false;
+        if (isFinishing()) {
+            ReviewPromptManager.getInstance(getApplicationContext()).markChildScreenVisited();
+        }
         LocalBroadcastManager.getInstance(getApplicationContext()).unregisterReceiver(mReceiverForMiniPLayerUpdate);
         super.onPause();
     }

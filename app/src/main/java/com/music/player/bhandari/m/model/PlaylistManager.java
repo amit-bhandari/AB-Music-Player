@@ -15,6 +15,7 @@ import android.widget.Toast;
 import com.music.player.bhandari.m.DBHelper.DbHelperListOfPlaylist;
 import com.music.player.bhandari.m.DBHelper.DbHelperUserMusicData;
 import com.music.player.bhandari.m.R;
+import com.music.player.bhandari.m.utils.ReviewPromptManager;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -377,6 +378,7 @@ public class PlaylistManager {
             @Override
             public void run() {
                 final String playlist_name = playlist_name_arg.replace(" ", "_");
+                final String quotedCol = "\"" + playlist_name.replace("\"", "\"\"") + "\"";
                 final Handler hand = new Handler(Looper.getMainLooper());
                 SQLiteDatabase db = dbHelperUserMusicData.getWritableDatabase();
                 dbHelperUserMusicData.onCreate(db);
@@ -384,25 +386,28 @@ public class PlaylistManager {
                 //check if song exists
                 if (song_ids.length == 1) {
                     String where = DbHelperUserMusicData.KEY_ID + "= '" + song_ids[0] + "'"
-                            + " AND \"" + playlist_name + "\" != 0";
-                    if (db.query(DbHelperUserMusicData.TABLE_NAME
-                                    , new String[]{"\"" + playlist_name + "\""}, where, null, null, null, null)
-                            .getCount() > 0) {
-                        hand.post(new Runnable() {
-                            @Override
-                            public void run() {
-                                Toast.makeText(context, context.getString(R.string.song_already_exists_in) + playlist_name, Toast.LENGTH_SHORT).show();
-                            }
-                        });
-                        return;
+                            + " AND " + quotedCol + " != 0";
+                    try (Cursor existsCursor = db.query(DbHelperUserMusicData.TABLE_NAME,
+                            new String[]{quotedCol}, where, null, null, null, null)) {
+                        if (existsCursor.getCount() > 0) {
+                            hand.post(new Runnable() {
+                                @Override
+                                public void run() {
+                                    Toast.makeText(context, context.getString(R.string.song_already_exists_in) + playlist_name, Toast.LENGTH_SHORT).show();
+                                }
+                            });
+                            return;
+                        }
                     }
                 }
 
-                String max = "MAX(" + playlist_name + ")";
-                Cursor cursor = db.query(DbHelperUserMusicData.TABLE_NAME, new String[]{max}, null, null, null, null, null);
-                cursor.moveToFirst();
-                int maxValue = cursor.getInt(0);
-                cursor.close();
+                String max = "MAX(" + quotedCol + ")";
+                int maxValue = 0;
+                try (Cursor cursor = db.query(DbHelperUserMusicData.TABLE_NAME, new String[]{max}, null, null, null, null, null)) {
+                    if (cursor.moveToFirst()) {
+                        maxValue = cursor.getInt(0);
+                    }
+                }
 
                 for (long id : song_ids) {
                     ContentValues c = new ContentValues();
@@ -410,16 +415,28 @@ public class PlaylistManager {
                     db.update(DbHelperUserMusicData.TABLE_NAME, c, DbHelperUserMusicData.KEY_ID + "= ?", new String[]{id + ""});
                 }
 
+                final String favPlayListName = playlist_name.replace("_", " ");
+                final long actualPlaylistCount = queryDistinctTrackCount(db, quotedCol);
 
-                String favPlayListName = playlist_name.replace("_", " ");
-                if (listOfPlaylists.containsKey(favPlayListName)) {
-                    listOfPlaylists.put(favPlayListName, listOfPlaylists.get(favPlayListName) + 1);
+                if (playlist_name.equals(Constants.SYSTEM_PLAYLISTS.MY_FAV)) {
+                    if (actualPlaylistCount >= 0L) {
+                        ReviewPromptManager.getInstance(context).recordFavoritesCount(actualPlaylistCount);
+                    }
+                } else if (!playlist_name.equals(Constants.SYSTEM_PLAYLISTS.MOST_PLAYED)
+                        && !playlist_name.equals(Constants.SYSTEM_PLAYLISTS.RECENTLY_ADDED)
+                        && !playlist_name.equals(Constants.SYSTEM_PLAYLISTS.RECENTLY_PLAYED)) {
+                    if (actualPlaylistCount >= 0L) {
+                        ReviewPromptManager.getInstance(context).recordUserPlaylistTrackCount(actualPlaylistCount);
+                    }
                 }
 
                 hand.post(new Runnable() {
                     @SuppressLint("ShowToast")
                     @Override
                     public void run() {
+                        if (actualPlaylistCount >= 0L && listOfPlaylists.containsKey(favPlayListName)) {
+                            listOfPlaylists.put(favPlayListName, actualPlaylistCount);
+                        }
 
                         if (playlist_name.equals(Constants.SYSTEM_PLAYLISTS.MY_FAV)) {
                             return;
@@ -438,23 +455,43 @@ public class PlaylistManager {
 
     public void addSongToFav(final long id) {
         final String playlist_name = DbHelperUserMusicData.KEY_FAV.replace(" ", "_");
+        final String quotedCol = "\"" + playlist_name.replace("\"", "\"\"") + "\"";
         SQLiteDatabase db = dbHelperUserMusicData.getWritableDatabase();
         dbHelperUserMusicData.onCreate(db);
 
-        String max = "MAX(" + playlist_name + ")";
-        Cursor cursor = db.query(DbHelperUserMusicData.TABLE_NAME, new String[]{max}, null, null, null, null, null);
-        cursor.moveToFirst();
-        int maxValue = cursor.getInt(0);
-        cursor.close();
+        String max = "MAX(" + quotedCol + ")";
+        int maxValue = 0;
+        try (Cursor cursor = db.query(DbHelperUserMusicData.TABLE_NAME, new String[]{max}, null, null, null, null, null)) {
+            if (cursor.moveToFirst()) {
+                maxValue = cursor.getInt(0);
+            }
+        }
 
         ContentValues c = new ContentValues();
         c.put(playlist_name, ++maxValue);
         db.update(DbHelperUserMusicData.TABLE_NAME, c, DbHelperUserMusicData.KEY_ID + "= ?", new String[]{id + ""});
 
+        long actualFavCount = queryDistinctTrackCount(db, quotedCol);
         String favPlayListName = Constants.SYSTEM_PLAYLISTS.MY_FAV.replace("_", " ");
-        if (listOfPlaylists.containsKey(favPlayListName)) {
-            listOfPlaylists.put(favPlayListName, listOfPlaylists.get(favPlayListName) + 1);
+        if (actualFavCount >= 0L && listOfPlaylists.containsKey(favPlayListName)) {
+            listOfPlaylists.put(favPlayListName, actualFavCount);
         }
+        if (actualFavCount >= 0L) {
+            ReviewPromptManager.getInstance(context).recordFavoritesCount(actualFavCount);
+        }
+    }
+
+    private long queryDistinctTrackCount(SQLiteDatabase db, String quotedCol) {
+        String sql = "SELECT COUNT(DISTINCT " + DbHelperUserMusicData.KEY_ID + ") FROM "
+                + DbHelperUserMusicData.TABLE_NAME + " WHERE " + quotedCol + " != 0";
+        try (Cursor countCursor = db.rawQuery(sql, null)) {
+            if (countCursor.moveToFirst()) {
+                return countCursor.getLong(0);
+            }
+        } catch (Exception e) {
+            Log.w("PlaylistManager", "queryDistinctTrackCount failed for " + quotedCol, e);
+        }
+        return -1L;
     }
 
     public void RemoveSongFromPlaylistNew(String playlist_name, long id) {

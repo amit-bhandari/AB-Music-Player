@@ -42,6 +42,7 @@ import com.music.player.bhandari.m.UIElementHelper.recyclerviewHelper.ItemTouchH
 import com.music.player.bhandari.m.UIElementHelper.recyclerviewHelper.OnStartDragListener;
 import com.music.player.bhandari.m.service.PlayerService;
 import com.music.player.bhandari.m.MyApp;
+import com.music.player.bhandari.m.utils.ReviewPromptManager;
 import com.music.player.bhandari.m.utils.UtilityFun;
 import com.wang.avi.AVLoadingIndicatorView;
 
@@ -79,6 +80,7 @@ public class CurrentTracklistAdapter extends RecyclerView.Adapter<CurrentTrackli
     private int position = 0;
     private int tempPosition = 0; //temporary variable to hold position for onMenuItemClick
     private Handler handler;
+    private boolean hasPendingDragReorder = false;
 
     public CurrentTracklistAdapter(Context context, OnStartDragListener dragStartListener) {
         mDragStartListener = dragStartListener;
@@ -186,10 +188,23 @@ public class CurrentTracklistAdapter extends RecyclerView.Adapter<CurrentTrackli
         //listOfHeader is reference for that list itself
         //it will automatically reflect in current tracklist in player service class
         Log.d("CurrentTracklistAdapter", "onItemMove: from to " + fromPosition + " : " + toPosition);
-        playerService.swapPosition(fromPosition, toPosition);
+        if (fromPosition != toPosition) {
+            hasPendingDragReorder = true;
+        }
+        playerService.swapPosition(fromPosition, toPosition, false);
         Collections.swap(dataItems, fromPosition, toPosition);
         notifyItemMoved(fromPosition, toPosition);
         return true;
+    }
+
+    @Override
+    public void onDragFinished() {
+        if (hasPendingDragReorder) {
+            hasPendingDragReorder = false;
+            if (context != null) {
+                ReviewPromptManager.getInstance(context).recordQueueAction();
+            }
+        }
     }
 
     @Override

@@ -88,6 +88,7 @@ import com.music.player.bhandari.m.service.PlayerService;
 import com.music.player.bhandari.m.transition.MorphMiniToNowPlaying;
 import com.music.player.bhandari.m.transition.MorphNowPlayingToMini;
 import com.music.player.bhandari.m.utils.AppLaunchCountManager;
+import com.music.player.bhandari.m.utils.ReviewPromptManager;
 import com.music.player.bhandari.m.utils.UtilityFun;
 import com.sothree.slidinguppanel.SlidingUpPanelLayout;
 
@@ -954,6 +955,9 @@ public class ActivityNowPlaying extends AppCompatActivity implements
     @Override
     protected void onPause() {
         MyApp.isAppVisible = false;
+        if (isFinishing()) {
+            ReviewPromptManager.getInstance(getApplicationContext()).markChildScreenVisited();
+        }
         Log.v(Constants.TAG, "PAUSE NOW PLAYING");
         LocalBroadcastManager.getInstance(getApplicationContext()).unregisterReceiver(mUIUpdateReceiver);
         stopUpdateTask();
@@ -978,6 +982,7 @@ public class ActivityNowPlaying extends AppCompatActivity implements
         LocalBroadcastManager.getInstance(getApplicationContext()).registerReceiver(mUIUpdateReceiver,
                 new IntentFilter(Constants.ACTION.COMPLETE_UI_UPDATE));
         AppLaunchCountManager.nowPlayingLaunched();
+        ReviewPromptManager.getInstance(getApplicationContext()).markChildScreenVisited();
         // UpdateCurrentTracklistAdapter();
 
         setSeekbarAndTime();
@@ -1332,13 +1337,21 @@ public class ActivityNowPlaying extends AppCompatActivity implements
                                 String playlist_name = input.getText().toString().trim();
                                 if (ValidatePlaylistName(playlist_name)) {
                                     if (PlaylistManager.getInstance(MyApp.getContext()).CreatePlaylist(playlist_name)) {
-                                        long[] ids = new long[mAdapter.getSongList().size()];
+                                        ArrayList<Long> songList = mAdapter.getSongList();
+                                        long[] ids = new long[songList.size()];
+                                        Set<Long> distinctIds = new HashSet<>();
                                         for (int i = 0; i < ids.length; i++) {
-                                            ids[i] = mAdapter.getSongList().get(i);
+                                            long trackId = songList.get(i);
+                                            ids[i] = trackId;
+                                            if (trackId > 0L) {
+                                                distinctIds.add(trackId);
+                                            }
                                         }
 
                                         PlaylistManager.getInstance(MyApp.getContext())
                                                 .AddSongToPlaylist(playlist_name, ids);
+                                        ReviewPromptManager.getInstance(getApplicationContext())
+                                                .recordQueueSavedAsPlaylist(distinctIds.size());
                                         Snackbar.make(rootView, getString(R.string.playlist_saved),
                                                 Snackbar.LENGTH_SHORT).show();
                                     } else {

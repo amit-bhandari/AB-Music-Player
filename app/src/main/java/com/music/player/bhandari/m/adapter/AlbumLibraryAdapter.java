@@ -341,8 +341,10 @@ public class AlbumLibraryAdapter extends RecyclerView.Adapter<AlbumLibraryAdapte
         //this is how the function in player service is writte, deal with it
         int sortOrder = (positionToAdd == Constants.ADD_TO_Q.AT_LAST ? Constants.SORT_ORDER.ASC : Constants.SORT_ORDER.DESC);
         long album_id = filteredDataItems.get(position).album_id;
+        boolean firstTrack = true;
         for (long id : MusicLibrary.getInstance().getSongListFromAlbumIdNew(album_id, sortOrder)) {
-            playerService.addToQ(id, positionToAdd);
+            playerService.addToQ(id, positionToAdd, firstTrack);
+            firstTrack = false;
         }
 
         //to update the to be next field in notification
