@@ -340,17 +340,22 @@ public class ColorHelper {
                 colors);
     }
 
-    public static int getArtistAvatarRingColor() {
+    public static int getThemeAccentColor() {
         int baseColor = getWidgetColor();
         float[] hsv = new float[3];
         Color.colorToHSV(baseColor, hsv);
         if (hsv[1] > 0.05f) {
             hsv[1] = Math.max(hsv[1], 0.55f);
             hsv[2] = Math.max(hsv[2], 0.85f);
-            int bright = Color.HSVToColor(hsv);
-            return Color.argb(180, Color.red(bright), Color.green(bright), Color.blue(bright));
+            return Color.HSVToColor(hsv);
         }
-        return Color.argb(110, 255, 255, 255);
+        return Color.WHITE;
+    }
+
+    public static int getArtistAvatarRingColor() {
+        int accent = getThemeAccentColor();
+        int alpha = accent == Color.WHITE ? 110 : 180;
+        return Color.argb(alpha, Color.red(accent), Color.green(accent), Color.blue(accent));
     }
 
     private static int getDarkColor(int color, float factor) {
