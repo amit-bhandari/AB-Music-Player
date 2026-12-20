@@ -465,8 +465,4 @@ public class EqualizerHelper {
     public boolean isEqualizerSupported() {
         return isEqualizerSupported && equalizer != null;
     }
-
-    public void setEqualizerSupported(boolean equalizerSupported) {
-        isEqualizerSupported = equalizerSupported;
-    }
 }

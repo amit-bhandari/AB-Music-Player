@@ -81,10 +81,6 @@ public class TrackItem implements Serializable {
         return filePath;
     }
 
-    public void setFilePath(String title) {
-        this.filePath = filePath;
-    }
-
     public String getGenre() {
         return genre;
     }
