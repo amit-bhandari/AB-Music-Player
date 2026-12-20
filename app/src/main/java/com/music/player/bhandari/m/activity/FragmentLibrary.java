@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.graphics.Rect;
 import android.os.Bundle;
 
 import androidx.annotation.NonNull;
@@ -12,6 +13,7 @@ import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.viewpager.widget.ViewPager;
 
 import android.util.Log;
 import android.util.TypedValue;
@@ -19,6 +21,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 
+import com.google.android.material.appbar.AppBarLayout;
 import com.music.player.bhandari.m.R;
 import com.music.player.bhandari.m.UIElementHelper.BottomOffsetDecoration;
 import com.music.player.bhandari.m.UIElementHelper.FastScroller;
@@ -30,6 +33,7 @@ import com.music.player.bhandari.m.MyApp;
 import com.music.player.bhandari.m.utils.UtilityFun;
 
 import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Copyright 2017 Amit Bhandari AB
@@ -48,6 +52,8 @@ import java.util.ArrayList;
  */
 
 public class FragmentLibrary extends Fragment {
+    private static final long ARTIST_VISIBLE_SYNC_DEBOUNCE_MS = 150L;
+
     private int status;
     private MainLibraryAdapter cursoradapter;
     private RecyclerView mRecyclerView;
@@ -55,6 +61,15 @@ public class FragmentLibrary extends Fragment {
     private int lastArtistUrlsVersion = -1;
     private boolean lastDataSaverEnabled = false;
     private boolean lastConnectedToInternet = true;
+
+    private AppBarLayout appBarLayout;
+    private AppBarLayout.OnOffsetChangedListener appBarOffsetChangedListener;
+    private int lastAppBarVerticalOffset = Integer.MIN_VALUE;
+    private ViewPager hostViewPager;
+    private ViewPager.OnPageChangeListener hostViewPagerPageChangeListener;
+    private int hostViewPagerScrollState = ViewPager.SCROLL_STATE_IDLE;
+    private View.OnLayoutChangeListener artistRecyclerLayoutChangeListener;
+    private final Runnable syncVisibleArtistFetchesRunnable = this::syncVisibleArtistImageFetches;
 
     public FragmentLibrary() {
     }
@@ -71,6 +86,116 @@ public class FragmentLibrary extends Fragment {
         lastArtistUrlsVersion = MusicLibrary.getInstance().getArtistUrlsVersion();
         lastDataSaverEnabled = MyApp.getPref().getBoolean(getString(R.string.pref_data_saver), false);
         lastConnectedToInternet = UtilityFun.isConnectedToInternet();
+    }
+
+    private boolean isArtistTabActive() {
+        return status == Constants.FRAGMENT_STATUS.ARTIST_FRAGMENT
+                && isResumed()
+                && getUserVisibleHint()
+                && mRecyclerView != null
+                && cursoradapter != null;
+    }
+
+    private void activateArtistTabFetching() {
+        if (!isArtistTabActive()) {
+            return;
+        }
+        int currentVersion = MusicLibrary.getInstance().getArtistUrlsVersion();
+        boolean currentDataSaver = MyApp.getPref().getBoolean(getString(R.string.pref_data_saver), false);
+        boolean currentlyConnected = UtilityFun.isConnectedToInternet();
+
+        boolean versionChanged = currentVersion != lastArtistUrlsVersion;
+        boolean dataSaverChanged = currentDataSaver != lastDataSaverEnabled;
+        boolean becameOnline = !lastConnectedToInternet && currentlyConnected;
+
+        lastArtistUrlsVersion = currentVersion;
+        lastDataSaverEnabled = currentDataSaver;
+        lastConnectedToInternet = currentlyConnected;
+
+        cursoradapter.resumeArtistImageFetching();
+        if (versionChanged || dataSaverChanged || becameOnline) {
+            cursoradapter.notifyDataSetChanged();
+        }
+        scheduleVisibleArtistFetchSync(0L);
+    }
+
+    private void deactivateArtistTabFetching() {
+        cancelPendingArtistFetchSync();
+        if (status == Constants.FRAGMENT_STATUS.ARTIST_FRAGMENT) {
+            if (!UtilityFun.isConnectedToInternet()) {
+                lastConnectedToInternet = false;
+            }
+            if (cursoradapter != null) {
+                cursoradapter.pauseArtistImageFetching();
+            }
+        }
+    }
+
+    private void cancelPendingArtistFetchSync() {
+        if (mRecyclerView != null) {
+            mRecyclerView.removeCallbacks(syncVisibleArtistFetchesRunnable);
+        }
+    }
+
+    private void scheduleVisibleArtistFetchSync(long delayMs) {
+        if (!isArtistTabActive()) {
+            return;
+        }
+        mRecyclerView.removeCallbacks(syncVisibleArtistFetchesRunnable);
+        if (delayMs <= 0L) {
+            mRecyclerView.post(syncVisibleArtistFetchesRunnable);
+        } else {
+            mRecyclerView.postDelayed(syncVisibleArtistFetchesRunnable, delayMs);
+        }
+    }
+
+    private void syncVisibleArtistImageFetches() {
+        if (!isArtistTabActive()) {
+            return;
+        }
+        if (hostViewPagerScrollState != ViewPager.SCROLL_STATE_IDLE
+                || mRecyclerView.getScrollState() != RecyclerView.SCROLL_STATE_IDLE) {
+            return;
+        }
+        List<Integer> visiblePositions = collectVisibleAdapterPositions(mRecyclerView);
+        cursoradapter.syncVisibleArtistFetches(visiblePositions);
+    }
+
+    public static List<Integer> collectVisibleAdapterPositions(RecyclerView recyclerView) {
+        List<Integer> visiblePositions = new ArrayList<>();
+        if (recyclerView == null || !recyclerView.isShown()) {
+            return visiblePositions;
+        }
+        RecyclerView.LayoutManager layoutManager = recyclerView.getLayoutManager();
+        if (!(layoutManager instanceof LinearLayoutManager)) {
+            return visiblePositions;
+        }
+        Rect rvVisibleRect = new Rect();
+        if (!recyclerView.getGlobalVisibleRect(rvVisibleRect)
+                || rvVisibleRect.width() <= 0
+                || rvVisibleRect.height() <= 0) {
+            return visiblePositions;
+        }
+        LinearLayoutManager linearLayoutManager = (LinearLayoutManager) layoutManager;
+        int firstVisible = linearLayoutManager.findFirstVisibleItemPosition();
+        int lastVisible = linearLayoutManager.findLastVisibleItemPosition();
+        if (firstVisible == RecyclerView.NO_POSITION || lastVisible == RecyclerView.NO_POSITION) {
+            return visiblePositions;
+        }
+        Rect childVisibleRect = new Rect();
+        for (int pos = firstVisible; pos <= lastVisible; pos++) {
+            View child = linearLayoutManager.findViewByPosition(pos);
+            if (child == null || child.getVisibility() != View.VISIBLE || !child.isShown()) {
+                continue;
+            }
+            if (child.getGlobalVisibleRect(childVisibleRect)
+                    && childVisibleRect.intersect(rvVisibleRect)
+                    && childVisibleRect.width() > 0
+                    && childVisibleRect.height() > 0) {
+                visiblePositions.add(pos);
+            }
+        }
+        return visiblePositions;
     }
 
     @Override
@@ -118,6 +243,9 @@ public class FragmentLibrary extends Fragment {
 
                 notifyDataSetChanges();
                 mRecyclerView.setAdapter(cursoradapter);
+                if (isArtistTabActive()) {
+                    activateArtistTabFetching();
+                }
             }
         };
 
@@ -134,6 +262,23 @@ public class FragmentLibrary extends Fragment {
 
     @Override
     public void onDestroyView() {
+        cancelPendingArtistFetchSync();
+        if (mRecyclerView != null && artistRecyclerLayoutChangeListener != null) {
+            mRecyclerView.removeOnLayoutChangeListener(artistRecyclerLayoutChangeListener);
+            artistRecyclerLayoutChangeListener = null;
+        }
+        if (appBarLayout != null && appBarOffsetChangedListener != null) {
+            appBarLayout.removeOnOffsetChangedListener(appBarOffsetChangedListener);
+            appBarOffsetChangedListener = null;
+            appBarLayout = null;
+        }
+        if (hostViewPager != null && hostViewPagerPageChangeListener != null) {
+            hostViewPager.removeOnPageChangeListener(hostViewPagerPageChangeListener);
+            hostViewPagerPageChangeListener = null;
+            hostViewPager = null;
+        }
+        lastAppBarVerticalOffset = Integer.MIN_VALUE;
+        hostViewPagerScrollState = ViewPager.SCROLL_STATE_IDLE;
         super.onDestroyView();
         mRecyclerView.setAdapter(null);
         if (cursoradapter != null) {
@@ -145,12 +290,32 @@ public class FragmentLibrary extends Fragment {
     public void filter(String s) {
         if (cursoradapter != null) {
             cursoradapter.filter(s);
+            if (isArtistTabActive()) {
+                scheduleVisibleArtistFetchSync(0L);
+            }
         }
     }
 
     public void notifyDataSetChanges() {
         if (cursoradapter != null) {
             cursoradapter.notifyDataSetChanged();
+            if (isArtistTabActive()) {
+                scheduleVisibleArtistFetchSync(0L);
+            }
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void setUserVisibleHint(boolean isVisibleToUser) {
+        super.setUserVisibleHint(isVisibleToUser);
+        if (status != Constants.FRAGMENT_STATUS.ARTIST_FRAGMENT) {
+            return;
+        }
+        if (isVisibleToUser) {
+            activateArtistTabFetching();
+        } else {
+            deactivateArtistTabFetching();
         }
     }
 
@@ -159,22 +324,11 @@ public class FragmentLibrary extends Fragment {
         super.onResume();
         LocalBroadcastManager.getInstance(getContext()).registerReceiver(mRefreshLibraryReceiver
                 , new IntentFilter(Constants.ACTION.REFRESH_LIB));
-        if (status == Constants.FRAGMENT_STATUS.ARTIST_FRAGMENT && cursoradapter != null) {
-            boolean shouldRebindPaused = cursoradapter.resumeArtistImageFetching();
-            int currentVersion = MusicLibrary.getInstance().getArtistUrlsVersion();
-            boolean currentDataSaver = MyApp.getPref().getBoolean(getString(R.string.pref_data_saver), false);
-            boolean currentlyConnected = UtilityFun.isConnectedToInternet();
-
-            boolean versionChanged = currentVersion != lastArtistUrlsVersion;
-            boolean dataSaverChanged = currentDataSaver != lastDataSaverEnabled;
-            boolean becameOnline = !lastConnectedToInternet && currentlyConnected;
-
-            lastArtistUrlsVersion = currentVersion;
-            lastDataSaverEnabled = currentDataSaver;
-            lastConnectedToInternet = currentlyConnected;
-
-            if (shouldRebindPaused || versionChanged || dataSaverChanged || becameOnline) {
-                cursoradapter.notifyDataSetChanged();
+        if (status == Constants.FRAGMENT_STATUS.ARTIST_FRAGMENT) {
+            if (getUserVisibleHint()) {
+                activateArtistTabFetching();
+            } else {
+                deactivateArtistTabFetching();
             }
         }
     }
@@ -188,14 +342,7 @@ public class FragmentLibrary extends Fragment {
     public void onPause() {
         super.onPause();
         LocalBroadcastManager.getInstance(getContext()).unregisterReceiver(mRefreshLibraryReceiver);
-        if (status == Constants.FRAGMENT_STATUS.ARTIST_FRAGMENT) {
-            if (!UtilityFun.isConnectedToInternet()) {
-                lastConnectedToInternet = false;
-            }
-            if (cursoradapter != null) {
-                cursoradapter.pauseArtistImageFetching();
-            }
-        }
+        deactivateArtistTabFetching();
     }
 
     @Override
@@ -236,20 +383,87 @@ public class FragmentLibrary extends Fragment {
         mRecyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
-                if (dy > 0) {
-                    ((ActivityMain) getActivity()).hideFab(true);
-                } else ((ActivityMain) getActivity()).hideFab(false);
+                if (getActivity() instanceof ActivityMain) {
+                    if (dy > 0) {
+                        ((ActivityMain) getActivity()).hideFab(true);
+                    } else {
+                        ((ActivityMain) getActivity()).hideFab(false);
+                    }
+                }
+                if (isArtistTabActive()
+                        && (dx != 0 || dy != 0)
+                        && recyclerView.getScrollState() == RecyclerView.SCROLL_STATE_IDLE) {
+                    cursoradapter.clearPendingArtistFetches();
+                    scheduleVisibleArtistFetchSync(ARTIST_VISIBLE_SYNC_DEBOUNCE_MS);
+                }
             }
 
             @Override
             public void onScrollStateChanged(RecyclerView recyclerView, int newState) {
-                if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                if (newState == RecyclerView.SCROLL_STATE_IDLE && getActivity() instanceof ActivityMain) {
                     ((ActivityMain) getActivity()).hideFab(false);
+                }
+                if (isArtistTabActive()) {
+                    if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                        scheduleVisibleArtistFetchSync(0L);
+                    } else {
+                        cancelPendingArtistFetchSync();
+                        cursoradapter.clearPendingArtistFetches();
+                    }
                 }
 
                 super.onScrollStateChanged(recyclerView, newState);
             }
         });
+
+        if (status == Constants.FRAGMENT_STATUS.ARTIST_FRAGMENT) {
+            artistRecyclerLayoutChangeListener = (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                if (isArtistTabActive()
+                        && hostViewPagerScrollState == ViewPager.SCROLL_STATE_IDLE
+                        && mRecyclerView.getScrollState() == RecyclerView.SCROLL_STATE_IDLE) {
+                    scheduleVisibleArtistFetchSync(0L);
+                }
+            };
+            mRecyclerView.addOnLayoutChangeListener(artistRecyclerLayoutChangeListener);
+
+            if (getActivity() != null) {
+                appBarLayout = getActivity().findViewById(R.id.app_bar_layout);
+                if (appBarLayout != null) {
+                    appBarOffsetChangedListener = (layoutBar, verticalOffset) -> {
+                        if (verticalOffset == lastAppBarVerticalOffset) {
+                            return;
+                        }
+                        lastAppBarVerticalOffset = verticalOffset;
+                        if (isArtistTabActive()
+                                && hostViewPagerScrollState == ViewPager.SCROLL_STATE_IDLE
+                                && mRecyclerView.getScrollState() == RecyclerView.SCROLL_STATE_IDLE) {
+                            scheduleVisibleArtistFetchSync(ARTIST_VISIBLE_SYNC_DEBOUNCE_MS);
+                        }
+                    };
+                    appBarLayout.addOnOffsetChangedListener(appBarOffsetChangedListener);
+                }
+
+                hostViewPager = getActivity().findViewById(R.id.viewpager);
+                if (hostViewPager != null) {
+                    hostViewPagerPageChangeListener = new ViewPager.SimpleOnPageChangeListener() {
+                        @Override
+                        public void onPageScrollStateChanged(int state) {
+                            hostViewPagerScrollState = state;
+                            if (!isArtistTabActive()) {
+                                return;
+                            }
+                            if (state == ViewPager.SCROLL_STATE_IDLE) {
+                                scheduleVisibleArtistFetchSync(0L);
+                            } else {
+                                cancelPendingArtistFetchSync();
+                                cursoradapter.clearPendingArtistFetches();
+                            }
+                        }
+                    };
+                    hostViewPager.addOnPageChangeListener(hostViewPagerPageChangeListener);
+                }
+            }
+        }
 
         return layout;
     }
@@ -294,6 +508,9 @@ public class FragmentLibrary extends Fragment {
     public void sort(int sort_id) {
         if (cursoradapter != null) {
             cursoradapter.sort(sort_id);
+            if (isArtistTabActive()) {
+                scheduleVisibleArtistFetchSync(0L);
+            }
         }
     }
 
