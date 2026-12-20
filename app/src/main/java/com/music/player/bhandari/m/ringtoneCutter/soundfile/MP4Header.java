@@ -74,10 +74,6 @@ class Atom {  // note: latest versions of spec simply call it 'box' instead of '
         return type;
     }
 
-    public int getTypeInt() {
-        return mType;
-    }
-
     public String getTypeStr() {
         String type = "";
         type += (char) ((byte) ((mType >> 24) & 0xFF));
@@ -171,27 +167,6 @@ class Atom {  // note: latest versions of spec simply call it 'box' instead of '
         }
         return atom_bytes;
     }
-
-    // Used for debugging purpose only.
-    public String toString() {
-        String str = "";
-        byte[] atom_bytes = getBytes();
-
-        for (int i = 0; i < atom_bytes.length; i++) {
-            if (i % 8 == 0 && i > 0) {
-                str += '\n';
-            }
-            str += String.format("0x%02X", atom_bytes[i]);
-            if (i < atom_bytes.length - 1) {
-                str += ',';
-                if (i % 8 < 7) {
-                    str += ' ';
-                }
-            }
-        }
-        str += '\n';
-        return str;
-    }
 }
 
 public class MP4Header {
@@ -251,36 +226,9 @@ public class MP4Header {
         setHeader();
     }
 
-    public byte[] getMP4Header() {
-        return mHeader;
-    }
-
     public static byte[] getMP4Header(
             int sampleRate, int numChannels, int[] frame_size, int bitrate) {
         return new MP4Header(sampleRate, numChannels, frame_size, bitrate).mHeader;
-    }
-
-    public String toString() {
-        String str = "";
-        if (mHeader == null) {
-            return str;
-        }
-        int num_32bits_per_lines = 8;
-        int count = 0;
-        for (byte b : mHeader) {
-            boolean break_line = count > 0 && count % (num_32bits_per_lines * 4) == 0;
-            boolean insert_space = count > 0 && count % 4 == 0 && !break_line;
-            if (break_line) {
-                str += '\n';
-            }
-            if (insert_space) {
-                str += ' ';
-            }
-            str += String.format("%02X", b);
-            count++;
-        }
-
-        return str;
     }
 
     private void setHeader() {
